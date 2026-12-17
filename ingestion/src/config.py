@@ -13,6 +13,7 @@ INICIO_HISTORICO = date(2000, 1, 1)
 # 3650 dias fica logo abaixo desse teto, então a carga histórica é feita em janelas.
 JANELA_MAX_DIAS = 3650
 
+# Na carga histórica, uma janela de 10 anos de dados diários pode levar mais de 30s na API do BCB.
 TIMEOUT_SEGUNDOS = 90
 MAX_TENTATIVAS = 4
 BACKOFF_BASE_SEGUNDOS = 2.0  # esperas de 2s, 4s, 8s entre as tentativas
