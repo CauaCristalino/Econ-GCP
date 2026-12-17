@@ -1,0 +1,30 @@
+name: Commits
+
+# Confere se todas as mensagens de commit do PR seguem o padrão Conventional Commits.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  conventional-commits:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # histórico completo, para comparar com o main
+
+      - name: Validar mensagens de commit
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          padrao='(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^)]+\))?!?: .+'
+          invalidos=$(git log --no-merges --format='%h %s' "$BASE_SHA..$HEAD_SHA" | grep -vE "^[0-9a-f]+ ${padrao}$" || true)
+          if [ -n "$invalidos" ]; then
+            echo "::error::Commits fora do padrão Conventional Commits (tipo(escopo): descrição):"
+            echo "$invalidos"
+            exit 1
+          fi
+          echo "Todas as mensagens seguem o padrão."
