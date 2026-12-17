@@ -22,7 +22,11 @@ def caminho_objeto(codigo: int, ingestion_date: date) -> str:
 
 
 def para_ndjson(codigo: int, registros: list[Registro]) -> str:
-    """Uma linha JSON por registro, com o código da série em cada linha."""
+    """Uma linha JSON por registro, com o código da série em cada linha.
+
+    Sem registros, devolve texto vazio: um arquivo com uma linha em branco poderia
+    virar uma linha vazia na carga.
+    """
     linhas = (
         json.dumps(
             {"codigo_serie": codigo, "data": registro["data"], "valor": registro["valor"]},
@@ -30,7 +34,7 @@ def para_ndjson(codigo: int, registros: list[Registro]) -> str:
         )
         for registro in registros
     )
-    return "\n".join(linhas) + "\n"
+    return "".join(f"{linha}\n" for linha in linhas)
 
 
 def salvar_bruto_gcs(
@@ -43,7 +47,8 @@ def salvar_bruto_gcs(
     """Grava (ou sobrescreve) o objeto do dia e devolve o URI gs://.
 
     Sobrescrever o mesmo objeto é o que torna a carga idempotente: rodar duas vezes
-    no mesmo dia deixa um único arquivo por série e data.
+    no mesmo dia deixa um único arquivo por série e data. Falhas passageiras de rede
+    já são repetidas pela própria biblioteca (retry padrão do upload_from_string).
     """
     caminho = caminho_objeto(codigo, ingestion_date)
     objeto = cliente.bucket(bucket).blob(caminho)

@@ -30,8 +30,8 @@ def test_para_ndjson_gera_uma_linha_valida_por_registro() -> None:
     assert conteudo.endswith("\n")
 
 
-def test_para_ndjson_sem_registros_gera_so_uma_quebra_de_linha() -> None:
-    assert para_ndjson(433, []) == "\n"
+def test_para_ndjson_sem_registros_gera_texto_vazio() -> None:
+    assert para_ndjson(433, []) == ""
 
 
 def test_salvar_bruto_gcs_envia_ndjson_e_devolve_o_uri() -> None:
