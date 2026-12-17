@@ -175,3 +175,28 @@ def test_extrair_serie_descarta_pontos_fora_do_periodo_pedido() -> None:
     )
 
     assert registros == [{"data": "01/06/2024", "valor": "0.21"}]
+
+
+@responses.activate
+def test_extrair_serie_mensal_nao_duplica_o_mes_na_emenda_das_janelas() -> None:
+    # Comportamento real da API: a janela que começa em 29/12/2009 devolve 01/12/2009,
+    # que já tinha vindo na janela anterior.
+    responses.get(
+        URL_433,
+        json=[{"data": "01/11/2009", "valor": "0.41"}, {"data": "01/12/2009", "valor": "0.37"}],
+    )
+    responses.get(
+        URL_433,
+        json=[{"data": "01/12/2009", "valor": "0.37"}, {"data": "01/01/2010", "valor": "0.75"}],
+    )
+    responses.get(URL_433, json=[{"data": "01/01/2020", "valor": "0.21"}])
+
+    registros = extrair_serie(requests.Session(), IPCA, ultima_data=None, hoje=date(2024, 6, 15))
+
+    assert [r["data"] for r in registros] == [
+        "01/11/2009",
+        "01/12/2009",
+        "01/01/2010",
+        "01/01/2020",
+    ]
+    assert responses.calls[1].request.params["dataInicial"] == "29/12/2009"

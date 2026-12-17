@@ -144,8 +144,7 @@ def extrair_serie(
             buscar_janela(session, serie.codigo, inicio_janela, fim_janela, sleep=sleep)
         )
 
-    # Descarta qualquer ponto fora do período pedido, para nunca recarregar dado antigo.
-    novos = [r for r in registros if inicio <= parse_data(r["data"]) <= hoje]
+    novos = _filtrar_e_deduplicar(registros, inicio, hoje)
     logger.info(
         "série extraída",
         extra={
@@ -154,6 +153,24 @@ def extrair_serie(
             "inicio": str(inicio),
             "fim": str(hoje),
             "registros": len(novos),
+            "duplicados_removidos": len(registros) - len(novos),
         },
     )
     return novos
+
+
+def _filtrar_e_deduplicar(registros: list[Registro], inicio: date, fim: date) -> list[Registro]:
+    """Mantém um registro por data, só dentro de [inicio, fim], em ordem cronológica.
+
+    Nas séries mensais, a API devolve o mês em que a data inicial da janela cai
+    (pedir a partir de 29/12/2009 traz 01/12/2009). Esse mês já veio na janela
+    anterior, então cada emenda entre janelas duplicaria um registro.
+    O filtro de período também descarta esse mês na carga incremental, para nunca
+    recarregar dado antigo.
+    """
+    por_data: dict[date, Registro] = {}
+    for registro in registros:
+        data_registro = parse_data(registro["data"])
+        if inicio <= data_registro <= fim:
+            por_data[data_registro] = registro
+    return [por_data[data_registro] for data_registro in sorted(por_data)]
