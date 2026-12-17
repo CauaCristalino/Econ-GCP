@@ -17,3 +17,8 @@ pythonpath = ["ingestion"]
 python_version = "3.12"
 strict = true
 mypy_path = "ingestion"
+
+# As bibliotecas do Google Cloud não publicam tipos (sem py.typed); o mypy as trata como Any.
+[[tool.mypy.overrides]]
+module = ["google.cloud.*"]
+ignore_missing_imports = true

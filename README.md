@@ -10,9 +10,9 @@ Fonte: API SGS do Banco Central → data lake no Cloud Storage → BigQuery
 
 | Fase | Entrega | Status |
 | --- | --- | --- |
-| 0 | Projeto GCP, alerta de orçamento, APIs | pendente |
+| 0 | Projeto GCP, alerta de orçamento, APIs | feita |
 | 1 | Ingestão local em Python (incremental, retry, testada) | feita |
-| 2 | Data lake no GCS e camada bronze no BigQuery | pendente |
+| 2 | Data lake no GCS e camada bronze no BigQuery | em andamento |
 | 3 | dbt: staging, marts, testes e docs | pendente |
 | 4 | Container, Cloud Run Job e Cloud Scheduler | pendente |
 | 5 | Terraform e GitHub Actions | pendente |
@@ -26,6 +26,7 @@ ingestion/
 │   ├── config.py          # séries, URL da API, limites de retry e de janela
 │   ├── extract.py         # chamadas à API SGS com retry e carga incremental
 │   ├── local_store.py     # grava o JSON bruto no layout particionado
+│   ├── load_gcs.py        # envia o bruto ao Cloud Storage em NDJSON
 │   ├── logging_config.py  # logs estruturados em JSON
 │   └── main.py            # ponto de entrada
 ├── tests/
