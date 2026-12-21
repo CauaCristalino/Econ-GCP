@@ -12,28 +12,45 @@ Fonte: API SGS do Banco Central → data lake no Cloud Storage → BigQuery
 | --- | --- | --- |
 | 0 | Projeto GCP, alerta de orçamento, APIs | feita |
 | 1 | Ingestão local em Python (incremental, retry, testada) | feita |
-| 2 | Data lake no GCS e camada bronze no BigQuery | em andamento |
+| 2 | Data lake no GCS e camada bronze no BigQuery | em andamento (envio ao GCS pronto, ainda não ligado) |
 | 3 | dbt: staging, marts, testes e docs | pendente |
 | 4 | Container, Cloud Run Job e Cloud Scheduler | pendente |
 | 5 | Terraform e GitHub Actions | pendente |
 | 6 | Dashboard e README de portfólio | pendente |
 
+O passo a passo detalhado está em [`docs/PLAN.md`](docs/PLAN.md).
+
+## Documentação
+
+| Arquivo | Conteúdo |
+| --- | --- |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | fluxo, modelo de dados, integrações e padrões do código |
+| [`docs/PLAN.md`](docs/PLAN.md) | fases concluídas, próximos passos e débitos técnicos |
+| [`CLAUDE.md`](CLAUDE.md) | comandos, regras de trabalho e estilo de código |
+
 ## Estrutura
 
 ```text
+.github/
+├── scripts/gemini_review.py  # revisão de PR por IA (API do Gemini)
+└── workflows/
+    ├── ci.yml                # lint, formatação, tipos e testes em todo PR
+    ├── commits.yml           # mensagens no padrão Conventional Commits
+    └── gemini-review.yml     # revisão automática por IA (consultiva)
+docs/                         # arquitetura e plano
 ingestion/
 ├── src/
-│   ├── config.py          # séries, URL da API, limites de retry e de janela
-│   ├── extract.py         # chamadas à API SGS com retry e carga incremental
-│   ├── local_store.py     # grava o JSON bruto no layout particionado
-│   ├── load_gcs.py        # envia o bruto ao Cloud Storage em NDJSON
-│   ├── logging_config.py  # logs estruturados em JSON
-│   └── main.py            # ponto de entrada
+│   ├── config.py             # séries, URL da API, limites de retry e de janela
+│   ├── extract.py            # chamadas à API SGS com retry e carga incremental
+│   ├── local_store.py        # grava o JSON bruto no layout particionado
+│   ├── load_gcs.py           # envia o bruto ao Cloud Storage em NDJSON (ainda não ligado)
+│   ├── logging_config.py     # logs estruturados em JSON
+│   └── main.py               # ponto de entrada
 ├── tests/
 ├── requirements.txt
 └── requirements-dev.txt
-pyproject.toml             # configuração do ruff, mypy e pytest
-.github/workflows/ci.yml   # lint, tipos e testes em todo PR
+CLAUDE.md                     # guia de trabalho no repositório
+pyproject.toml                # configuração do ruff, mypy e pytest
 ```
 
 As pastas `transform/` (dbt) e `infra/` (Terraform) entram nas fases 3 e 5.
@@ -42,16 +59,30 @@ As pastas `transform/` (dbt) e `infra/` (Terraform) entram nas fases 3 e 5.
 
 Requer Python 3.12.
 
+Windows (PowerShell):
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r ingestion/requirements-dev.txt
+```
+
+Linux/macOS (bash):
+
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -r ingestion/requirements-dev.txt
 ```
 
-Lint, tipos e testes (a partir da raiz):
+Lint, formatação, tipos e testes (a partir da raiz). São as mesmas etapas do CI; rode um
+comando de cada vez, porque o PowerShell 5.1 não aceita `&&`:
 
 ```bash
-ruff check . && ruff format --check . && mypy ingestion/src && pytest
+ruff check .
+ruff format --check .
+mypy ingestion/src
+pytest
 ```
 
 Ingestão (a partir de `ingestion/`):
@@ -63,6 +94,14 @@ python -m src.main
 
 O dado bruto vai para `ingestion/data/raw/bcb/serie=<codigo>/ingestion_date=AAAA-MM-DD/dados.json`,
 o mesmo layout que o bucket terá na Fase 2. A pasta `data/` não é versionada.
+Para gravar em outra pasta, use `python -m src.main --saida <pasta>`.
+
+## Como contribuir
+
+- Um branch por mudança, no padrão `tipo/descricao` (`feat/`, `fix/`, `ci/`, `chore/`, `docs/`).
+- Mensagens de commit em Conventional Commits (`tipo(escopo): descrição`), conferidas pelo CI.
+- O `main` é protegido: toda mudança entra por PR, com os checks `qualidade` e
+  `conventional-commits` verdes. A revisão do Gemini é só consultiva.
 
 ## Decisões da Fase 1
 
@@ -76,3 +115,12 @@ o mesmo layout que o bucket terá na Fase 2. A pasta `data/` não é versionada.
 - **Bruto sem transformação:** datas e valores ficam como texto, do jeito que a API devolve.
   A tipagem acontece no dbt, e o original sempre pode ser reprocessado.
 - **Falha isolada:** se uma série falha, as outras são carregadas e o processo termina com código 1.
+
+## Decisões da Fase 2 (até aqui)
+
+- **NDJSON no lake:** o BigQuery não carrega uma lista JSON, então cada linha do arquivo no bucket
+  é um objeto, com `codigo_serie` em cada linha.
+- **Mesmo layout particionado** do armazenamento local (`bcb/serie=<codigo>/ingestion_date=...`),
+  e o objeto do dia é sobrescrito, o que mantém a carga idempotente.
+- **Região `us-central1`:** o nível gratuito do Cloud Storage só cobre armazenamento regional
+  em algumas regiões dos EUA.
