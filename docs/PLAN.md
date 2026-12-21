@@ -92,8 +92,6 @@ Encontrados na análise do código; ainda não corrigidos.
 - O modelo padrão do Gemini está fixo no script.
 - O gatilho `@gemini-cli /review` mantém o nome da primeira versão, que usava o Gemini CLI.
 - `commits.yml` não termina com quebra de linha.
-- O README está desatualizado: a estrutura não mostra `commits.yml`, `gemini-review.yml` nem o
-  script, e os comandos (`source`, `&&`) não funcionam no PowerShell 5.1.
 - `ruff` e `mypy` não têm limite superior de versão; uma versão nova pode quebrar o CI.
 - `date.today()` usa o fuso da máquina; no Cloud Run (UTC), a `ingestion_date` pode cair no dia
   seguinte ao do Brasil.
