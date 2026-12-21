@@ -1,0 +1,116 @@
+# CLAUDE.md
+
+Guia para trabalhar neste repositório. Leia também `docs/PRD.md`, `docs/ARCHITECTURE.md`
+e `docs/PLAN.md` antes de começar uma tarefa.
+
+## O projeto
+
+Pipeline batch diário de indicadores econômicos do BCB (API SGS) no Google Cloud,
+só no nível gratuito (Always Free). Hoje existe a ingestão em Python (`ingestion/`);
+dbt, Terraform, Cloud Run e o dashboard ainda não existem.
+
+## Comandos
+
+Requer Python 3.12. Todos os comandos rodam a partir da raiz do repositório, exceto a ingestão.
+
+### Instalar
+
+Windows (PowerShell):
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r ingestion/requirements-dev.txt
+```
+
+Linux/macOS (bash), como no CI:
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r ingestion/requirements-dev.txt
+```
+
+### Checar (as mesmas 4 etapas do job `qualidade` no CI)
+
+Rode uma de cada vez; o PowerShell 5.1 não aceita `&&`.
+
+```bash
+ruff check .
+```
+
+```bash
+ruff format --check .
+```
+
+```bash
+mypy ingestion/src
+```
+
+```bash
+pytest
+```
+
+Para corrigir a formatação: `ruff format .`. Para corrigir o lint automaticamente: `ruff check --fix .`.
+
+### Rodar a ingestão
+
+A partir de `ingestion/` (os imports usam o pacote `src`):
+
+```bash
+cd ingestion
+python -m src.main
+```
+
+Opção: `--saida <pasta>` (padrão `data/raw`, relativo à pasta atual). O bruto vai para
+`ingestion/data/raw/bcb/serie=<codigo>/ingestion_date=AAAA-MM-DD/dados.json`.
+O processo sai com código 1 se alguma série falhar.
+
+## Regras de trabalho
+
+- **Nunca commitar no `main`.** Ele é protegido: exige PR e os checks `qualidade` e
+  `conventional-commits`. Um branch por mudança, criado a partir do `main` atualizado.
+- **Nome do branch:** `tipo/descricao-curta` (`feat/`, `fix/`, `ci/`, `chore/`, `docs/`).
+- **Mensagens de commit** em Conventional Commits, verificadas pelo CI:
+  `tipo(escopo opcional): descrição`, com os tipos
+  `feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert`. Descrição em pt-BR, no
+  infinitivo e em minúsculas (ex.: `fix(ingestao): aumentar o timeout da API do BCB para 90s`).
+- **Sem atribuição a IA** em commits e PRs: nada de `Co-Authored-By`, rodapés ou menções.
+  Autor: `CauaCristalino`, com o e-mail noreply do GitHub; nunca o e-mail pessoal.
+- **`git add` só de arquivos específicos.** Nunca `git add -A` ou `git add .`
+  (a `.venv` já foi versionada por engano assim).
+- **Antes de abrir o PR,** rode as 4 checagens localmente.
+- **Todo comportamento novo vem com teste.** Rede, disco e nuvem sempre simulados nos testes.
+- **Nunca versionar dados nem segredos** (`data/`, `.env`, chaves JSON). Segredos ficam nos secrets
+  do GitHub ou no Secret Manager.
+- **Custo zero:** recursos do GCP só dentro do Always Free, na região `us-central1`.
+  Não crie nada que gere cobrança sem confirmar antes.
+- **A revisão do Gemini é consultiva**, não é obrigatória para o merge.
+- **Mudanças pequenas:** siga os passos de `docs/PLAN.md`, um PR por passo, e atualize o status
+  do passo no próprio PR.
+- **Atualize o README e os `docs/`** quando a mudança alterar a estrutura, os comandos ou uma
+  decisão registrada.
+- Quando não souber algo, escreva `[CONFIRMAR]` ou pergunte; não invente nomes de recursos,
+  tabelas ou séries.
+
+## Estilo de código
+
+- **pt-BR** em nomes, docstrings, comentários e mensagens de log. Termos técnicos consagrados
+  ficam em inglês (`bucket`, `retry`, `backoff`).
+- **Tipagem completa**, aprovada no `mypy --strict`. Prefira `X | None`, `list[...]`, `TypedDict`,
+  `dataclass(frozen=True)` e `collections.abc`.
+- **ruff** com linha de 100 caracteres e regras E, F, I, UP e B. Imports ordenados e absolutos a
+  partir de `src` (`from src.extract import Registro`).
+- **Constantes em `config.py`**, acessadas como `config.NOME` (nunca valores soltos no meio do código).
+- **Injete as dependências** (sessão HTTP, cliente do GCS, `sleep`, data de hoje, pasta raiz) por
+  parâmetro; não crie clientes dentro das funções de negócio.
+- **Funções pequenas e puras** onde der; E/S fica nas bordas. Funções internas começam com `_`.
+- **Erros esperados** viram `ExtractError` (ou uma exceção de domínio equivalente) com uma
+  mensagem que diga a série e o motivo.
+- **Logs** pelo `logging.getLogger(__name__)`, mensagem curta em minúsculas e contexto em
+  `extra={...}` (ex.: `logger.info("bruto gravado", extra={"serie": codigo})`). Nunca `print` na
+  ingestão.
+- **Docstrings explicam o porquê** da regra, não repetem o código.
+- **Testes** em `ingestion/tests/test_<modulo>.py`, funções soltas chamadas
+  `test_<funcao>_<comportamento>`, anotadas com `-> None`. HTTP com `responses`, nuvem com
+  `MagicMock`, disco com `tmp_path`, `sleep` falso para o retry não deixar o teste lento.
