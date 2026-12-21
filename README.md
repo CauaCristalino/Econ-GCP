@@ -24,8 +24,7 @@ O passo a passo detalhado está em [`docs/PLAN.md`](docs/PLAN.md).
 
 | Arquivo | Conteúdo |
 | --- | --- |
-| [`docs/PRD.md`](docs/PRD.md) | problema, objetivo, funcionalidades e perguntas em aberto |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | stack, modelo de dados, integrações e decisões técnicas |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | fluxo, modelo de dados, integrações e padrões do código |
 | [`docs/PLAN.md`](docs/PLAN.md) | fases concluídas, próximos passos e débitos técnicos |
 | [`CLAUDE.md`](CLAUDE.md) | comandos, regras de trabalho e estilo de código |
 
@@ -38,7 +37,7 @@ O passo a passo detalhado está em [`docs/PLAN.md`](docs/PLAN.md).
     ├── ci.yml                # lint, formatação, tipos e testes em todo PR
     ├── commits.yml           # mensagens no padrão Conventional Commits
     └── gemini-review.yml     # revisão automática por IA (consultiva)
-docs/                         # PRD, arquitetura e plano
+docs/                         # arquitetura e plano
 ingestion/
 ├── src/
 │   ├── config.py             # séries, URL da API, limites de retry e de janela

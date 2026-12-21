@@ -1,7 +1,7 @@
 # CLAUDE.md
 
-Guia para trabalhar neste repositório. Leia também `docs/PRD.md`, `docs/ARCHITECTURE.md`
-e `docs/PLAN.md` antes de começar uma tarefa.
+Guia para trabalhar neste repositório. Leia também `docs/ARCHITECTURE.md` e `docs/PLAN.md`
+antes de começar uma tarefa.
 
 ## O projeto
 
@@ -75,8 +75,7 @@ O processo sai com código 1 se alguma série falhar.
   `tipo(escopo opcional): descrição`, com os tipos
   `feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert`. Descrição em pt-BR, no
   infinitivo e em minúsculas (ex.: `fix(ingestao): aumentar o timeout da API do BCB para 90s`).
-- **Sem atribuição a IA** em commits e PRs: nada de `Co-Authored-By`, rodapés ou menções.
-  Autor: `CauaCristalino`, com o e-mail noreply do GitHub; nunca o e-mail pessoal.
+- **Autor dos commits:** `CauaCristalino`, com o e-mail noreply do GitHub; nunca o e-mail pessoal.
 - **`git add` só de arquivos específicos.** Nunca `git add -A` ou `git add .`
   (a `.venv` já foi versionada por engano assim).
 - **Antes de abrir o PR,** rode as 4 checagens localmente.
@@ -90,7 +89,7 @@ O processo sai com código 1 se alguma série falhar.
   do passo no próprio PR.
 - **Atualize o README e os `docs/`** quando a mudança alterar a estrutura, os comandos ou uma
   decisão registrada.
-- Quando não souber algo, escreva `[CONFIRMAR]` ou pergunte; não invente nomes de recursos,
+- Quando não souber algo, pergunte; não invente nomes de recursos,
   tabelas ou séries.
 
 ## Estilo de código
