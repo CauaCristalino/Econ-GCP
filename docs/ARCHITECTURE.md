@@ -44,6 +44,21 @@ pelo Cloud Scheduler.
   Cloud Run, a conta de serviço do job).
 - O workflow `docker.yml` constrói a imagem, roda `--help` e confere o usuário e o fuso.
 
+### Artifact Registry
+
+- Repositório Docker `pipeline` em `us-central1`, a mesma região do Cloud Run: baixar a imagem
+  na mesma região não é cobrado.
+- Imagem `us-central1-docker.pkg.dev/br-econ-pipeline/pipeline/ingestao`, com a tag do commit
+  (`git rev-parse --short HEAD`) e `latest`.
+- Criado com `--disable-vulnerability-scanning`: a varredura automática custa US$ 0,26 por imagem
+  nova e fica ligada por padrão nos repositórios novos quando a Container Scanning API está ativa.
+- Política de limpeza (`deploy/limpeza-artifact-registry.json`): mantém as 2 versões mais
+  recentes e apaga as outras com mais de 1 dia. A regra de manter vence a de apagar. Com cerca
+  de 63 MB comprimidos por versão, o repositório fica bem abaixo dos 0,5 GB gratuitos.
+- O build do envio usa `--platform linux/amd64` (arquitetura do Cloud Run) e `--provenance=false`
+  (sem o manifesto de atestado que o Docker Desktop cria por padrão).
+- Criado pela linha de comando, ainda fora do Terraform (Fase 5).
+
 ## 2. Stack
 
 | Uso | Tecnologia |
@@ -234,7 +249,7 @@ vinha nas duas pontas de uma emenda. `_filtrar_e_deduplicar` mantém um registro
 | --- | --- | --- | --- |
 | `ci.yml` | `qualidade` | todo PR e push no `main` | obrigatório |
 | `commits.yml` | `conventional-commits` | todo PR | obrigatório |
-| `dbt.yml` | `dbt-parse` | todo PR e push no `main` | não obrigatório (ainda) |
+| `dbt.yml` | `dbt-parse` | todo PR e push no `main` | obrigatório |
 | `docker.yml` | `imagem` | PR e push no `main` que mexem em `ingestion/` | não obrigatório |
 | `gemini-review.yml` | `review` | PR aberto ou pronto para revisão; comentário `@gemini-cli /review` de quem tem acesso de escrita | consultivo |
 

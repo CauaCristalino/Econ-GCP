@@ -63,6 +63,8 @@ transform/                    # projeto dbt (silver e gold no BigQuery)
 ├── dbt_project.yml
 ├── profiles.yml              # perfil do BigQuery (sem segredo; usa o login do gcloud)
 └── requirements.txt          # dbt-core e dbt-bigquery
+deploy/
+└── limpeza-artifact-registry.json  # política de limpeza do repositório de imagens
 CLAUDE.md                     # guia de trabalho no repositório
 pyproject.toml                # configuração do ruff, mypy e pytest
 ```
@@ -149,6 +151,52 @@ docker run --rm `
   ingestao
 ```
 
+## Como publicar a imagem no Artifact Registry
+
+O Cloud Run Job baixa a imagem do Artifact Registry. Até a Fase 5 automatizar o deploy, o envio
+é manual, a partir da raiz e com o `main` atualizado. Custo: o Artifact Registry dá 0,5 GB de
+armazenamento grátis por conta de faturamento, e cada versão da imagem ocupa cerca de 63 MB
+comprimida; baixar a imagem na mesma região (`us-central1`) é grátis.
+
+Uma vez só, para preparar o repositório (no PowerShell; os comandos com `` ` `` no fim continuam na
+linha de baixo):
+
+```powershell
+# Deve responder "Listed 0 items.": com a Container Scanning API ligada, cada imagem nova é
+# varrida automaticamente e cobrada (US$ 0,26 por varredura).
+gcloud services list --enabled --filter="name:containerscanning.googleapis.com"
+
+gcloud services enable artifactregistry.googleapis.com
+
+gcloud artifacts repositories create pipeline `
+  --repository-format=docker `
+  --location=us-central1 `
+  --description="Imagens do pipeline" `
+  --disable-vulnerability-scanning
+
+gcloud artifacts repositories set-cleanup-policies pipeline `
+  --location=us-central1 `
+  --policy=deploy/limpeza-artifact-registry.json
+
+gcloud auth configure-docker us-central1-docker.pkg.dev
+```
+
+A política de limpeza mantém as 2 versões mais recentes da imagem e apaga as outras com mais de
+1 dia, para o repositório não passar do nível gratuito. Ela roda sozinha, cerca de uma vez por dia.
+
+A cada versão nova, montar e enviar a imagem com a tag do commit e a `latest`:
+
+```powershell
+$tag = git rev-parse --short HEAD
+$imagem = "us-central1-docker.pkg.dev/br-econ-pipeline/pipeline/ingestao"
+docker build --platform linux/amd64 --provenance=false -t "${imagem}:$tag" -t "${imagem}:latest" ingestion
+docker push --all-tags $imagem
+gcloud artifacts docker images list us-central1-docker.pkg.dev/br-econ-pipeline/pipeline --include-tags
+```
+
+`--platform linux/amd64` é a arquitetura do Cloud Run, e `--provenance=false` evita que o Docker
+Desktop envie um manifesto de atestado junto, que contaria como versão extra no repositório.
+
 ## Como rodar o dbt
 
 Com o mesmo ambiente virtual ativo, instale o dbt (a partir da raiz):
@@ -207,8 +255,8 @@ grava as descrições nas tabelas e colunas do BigQuery, que aparecem no console
 
 - Um branch por mudança, no padrão `tipo/descricao` (`feat/`, `fix/`, `ci/`, `chore/`, `docs/`).
 - Mensagens de commit em Conventional Commits (`tipo(escopo): descrição`), conferidas pelo CI.
-- O `main` é protegido: toda mudança entra por PR, com os checks `qualidade` e
-  `conventional-commits` verdes. A revisão do Gemini é só consultiva.
+- O `main` é protegido: toda mudança entra por PR, com os checks `qualidade`,
+  `conventional-commits` e `dbt-parse` verdes. A revisão do Gemini é só consultiva.
 
 ## Decisões da Fase 1
 

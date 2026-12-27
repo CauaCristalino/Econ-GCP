@@ -90,6 +90,13 @@ Sem bucket, grava em `/tmp/data/raw` dentro do container. Para o bucket e a bron
 credenciais e passe `GOOGLE_APPLICATION_CREDENTIALS`, `GOOGLE_CLOUD_PROJECT` e `BUCKET_RAW`
 (comando completo no README).
 
+### Publicar a imagem
+
+Repositório Docker `pipeline` no Artifact Registry (`us-central1`), imagem
+`us-central1-docker.pkg.dev/br-econ-pipeline/pipeline/ingestao`, com tags do commit e `latest`.
+A preparação do repositório e o envio estão no README ("Como publicar a imagem"). O build do envio
+usa `--platform linux/amd64 --provenance=false`.
+
 ### Rodar o dbt
 
 Instalar (a partir da raiz, com a `.venv` ativa):
@@ -140,8 +147,8 @@ dbt docs serve
 
 ## Regras de trabalho
 
-- **Nunca commitar no `main`.** Ele é protegido: exige PR e os checks `qualidade` e
-  `conventional-commits`. Um branch por mudança, criado a partir do `main` atualizado.
+- **Nunca commitar no `main`.** Ele é protegido: exige PR e os checks `qualidade`,
+  `conventional-commits` e `dbt-parse`. Um branch por mudança, criado a partir do `main` atualizado.
 - **Nome do branch:** `tipo/descricao-curta` (`feat/`, `fix/`, `ci/`, `chore/`, `docs/`).
 - **Mensagens de commit** em Conventional Commits, verificadas pelo CI:
   `tipo(escopo opcional): descrição`, com os tipos
