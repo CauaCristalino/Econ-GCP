@@ -54,7 +54,7 @@ Itens marcados como *a definir* ainda dependem de uma decisão.
    Verificação: `docker build` e `docker run` locais.
 2. ✅ Imagem no Artifact Registry: repositório Docker `pipeline` em `us-central1`, sem varredura
    de vulnerabilidades (cobrada por imagem) e com a política de limpeza que mantém as 2 versões
-   mais recentes (hoje em `infra/artifact_registry.tf`). Envio manual até a Fase 5. Verificação: `gcloud artifacts docker images list` mostra a imagem.
+   mais recentes (hoje em `infra/artifact_registry.tf`). Envio automático desde a Fase 5. Verificação: `gcloud artifacts docker images list` mostra a imagem.
 3. ✅ Cloud Run Job `ingestao` (1 vCPU, 512 MiB, 1 nova tentativa, limite de 15 min) com a conta
    de serviço `ingestao-run`, que só escreve no bucket do lake e no dataset `bronze`.
    Verificação: `gcloud run jobs execute ingestao --wait` termina com sucesso e a bronze ganha a
@@ -81,13 +81,15 @@ Itens marcados como *a definir* ainda dependem de uma decisão.
    e permissões, Cloud Run Job, Cloud Scheduler e a Workload Identity Federation. Os buckets e os
    datasets não podem ser apagados pelo Terraform. Verificação: o `terraform plan` não mostra
    nada a destruir nem a recriar, e depois do `apply` responde `No changes`.
-3. 🔄 `terraform plan` em PR (conta `terraform-plan`, só leitura) e `apply` no merge (conta
+3. ✅ `terraform plan` em PR (conta `terraform-plan`, só leitura) e `apply` no merge (conta
    `terraform-apply`) pelo `terraform.yml`, com a Workload Identity Federation. O provedor passa a
    aceitar tokens de PR, e cada conta fica presa a uma origem (o `main` ou um PR) pelo atributo
    `attribute.origem`, calculado do evento e do `ref` do token. Verificação: o `terraform-plan` deste PR roda verde, e o `terraform-apply` do merge
    termina com `No changes` ou `Apply complete`.
-4. ⬜ Deploy automático da imagem no merge: build, envio ao Artifact Registry e
-   `gcloud run jobs update` com a tag do commit, por uma conta que só faz isso.
+4. 🔄 Deploy automático da imagem no merge (`deploy.yml`): build, envio ao Artifact Registry e
+   `gcloud run jobs update` com a tag do commit, pela conta `deploy-github`, que só faz isso.
+   Verificação: rodar o workflow à mão e ver o job com a imagem do commit
+   (`gcloud run jobs describe ingestao --region=us-central1`), e a execução seguinte com sucesso.
 5. ⬜ `dbt build` no CI com a Workload Identity Federation, em datasets de CI separados para o PR
    não sobrescrever `silver` e `gold`.
 

@@ -60,10 +60,10 @@ pelo Cloud Scheduler.
 
 ### Cloud Run Job
 
-- Job `ingestao` em `us-central1`, com a imagem `latest` do Artifact Registry. O Cloud Run guarda
-  o digest que a tag indicava na criação ou no último `jobs update`; publicar a imagem sozinho
-  não muda o que o job roda. Como a limpeza guarda só as 2 versões mais recentes, o job deve
-  ser atualizado a cada envio, senão a versão que ele usa acaba apagada.
+- Job `ingestao` em `us-central1`, com a imagem da tag do commit mais recente que mexeu na
+  ingestão. O Cloud Run guarda o digest que a tag indicava no último `jobs update`; publicar a
+  imagem sozinho não muda o que o job roda. Por isso o deploy atualiza o job a cada envio: a
+  limpeza guarda só as 2 versões mais recentes e acabaria apagando a que o job usa.
 - 1 tarefa, 1 vCPU e 512 MiB. A ingestão usa pouca memória, e o bruto em `/tmp` (que no Cloud Run
   é memória) tem poucos MB. Cada execução é cobrada por no mínimo 1 minuto; uma por dia usa menos
   de 1% do nível gratuito do Cloud Run.
@@ -294,6 +294,7 @@ vinha nas duas pontas de uma emenda. `_filtrar_e_deduplicar` mantém um registro
 | `docker.yml` | `imagem` | PR e push no `main` que mexem em `ingestion/` | não obrigatório |
 | `terraform.yml` | `terraform-validate`, `terraform-plan`, `terraform-apply` | PR (validate e plan) e push no `main` (validate e apply) que mexem em `infra/` | não obrigatório |
 | `dbt-diario.yml` | `dbt-build` | todo dia às 12h30 UTC e à mão | não é check de PR |
+| `deploy.yml` | `imagem` | push no `main` que mexe na ingestão, e à mão | não é check de PR |
 | `gemini-review.yml` | `review` | PR aberto ou pronto para revisão; comentário `@gemini-cli /review` de quem tem acesso de escrita | consultivo |
 
 O `dbt-parse` roda `dbt --warn-error parse`, que confere os YAML, o Jinja e as referências entre
@@ -386,5 +387,12 @@ serviço; as permissões que valem num recurso só ficam junto desse recurso.
   (Artifact Registry, BigQuery, Cloud Scheduler, contas de serviço, Workload Identity, IAM do
   projeto, Cloud Run, Service Usage e Cloud Storage) em vez do `owner`. Ela pode dar permissões,
   então vale tanto quanto o projeto: por isso só aceita o `main`, que passou pela revisão.
+- **Deploy da imagem (`deploy.yml`):** a cada push no `main` que mexe em `ingestion/src/`, no
+  `Dockerfile`, no `.dockerignore` ou no `requirements.txt` (os testes não entram na imagem),
+  constrói a imagem, roda `--help`, envia com a tag do commit e a `latest` e roda
+  `gcloud run jobs update ingestao --image=<tag do commit>`. A conta `deploy-github` tem
+  `roles/artifactregistry.writer` só no repositório `pipeline`, `roles/run.developer` só no job
+  `ingestao` e `roles/iam.serviceAccountUser` só na conta `ingestao-run` (atualizar um job exige
+  poder agir como a conta dele). Só aceita tokens do `main`.
 - **Versões fixas:** Terraform `>= 1.9` e provider `~> 8.12`, com os hashes do provider no
   `.terraform.lock.hcl` para Linux, Windows e macOS. O CI (`terraform.yml`) usa o Terraform 1.17.3.

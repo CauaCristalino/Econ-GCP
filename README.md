@@ -38,8 +38,9 @@ O passo a passo detalhado está em [`docs/PLAN.md`](docs/PLAN.md).
     ├── commits.yml           # mensagens no padrão Conventional Commits
     ├── dbt.yml               # valida o projeto dbt (dbt parse, sem GCP)
     ├── dbt-diario.yml        # dbt build diário na silver e na gold (9h30)
+    ├── deploy.yml            # envia a imagem da ingestão e atualiza o job no merge
     ├── docker.yml            # constrói e abre a imagem da ingestão
-    ├── terraform.yml         # formatação e validação do Terraform (sem GCP)
+    ├── terraform.yml         # validate e plan do Terraform nos PRs, apply no merge
     └── gemini-review.yml     # revisão automática por IA (consultiva)
 docs/                         # arquitetura e plano
 ingestion/
@@ -76,7 +77,8 @@ infra/                        # Terraform: todos os recursos do GCP
 ├── contas.tf                 # contas de serviço e permissões
 ├── cloud_run.tf              # job da ingestão
 ├── scheduler.tf              # agendamento diário
-├── github.tf                 # Workload Identity Federation do GitHub Actions
+├── github.tf                 # Workload Identity Federation e contas do Terraform no CI
+├── deploy.tf                 # conta do deploy da imagem
 ├── importacao.tf             # recursos criados à mão antes do Terraform
 └── .terraform.lock.hcl       # versão e hashes do provider
 CLAUDE.md                     # guia de trabalho no repositório
@@ -265,8 +267,11 @@ Uma mudança que altera as próprias contas do CI ou a Workload Identity Federat
 
 ## Como publicar a imagem no Artifact Registry
 
-O Cloud Run Job baixa a imagem do Artifact Registry. Até a Fase 5 automatizar o deploy, o envio
-é manual, a partir da raiz e com o `main` atualizado. Custo: o Artifact Registry dá 0,5 GB de
+O Cloud Run Job baixa a imagem do Artifact Registry. O envio é automático: a cada merge no `main`
+que mexe na ingestão (`ingestion/src/`, `Dockerfile`, `.dockerignore` ou `requirements.txt`), o
+workflow `deploy.yml` constrói a imagem, envia com a tag do commit e a `latest` e aponta o job
+`ingestao` para a tag do commit. A próxima execução das 9h já usa a versão nova. Para repetir o
+deploy à mão: **Actions > Deploy > Run workflow**. Custo: o Artifact Registry dá 0,5 GB de
 armazenamento grátis por conta de faturamento, e cada versão da imagem ocupa cerca de 63 MB
 comprimida; baixar a imagem na mesma região (`us-central1`) é grátis.
 
@@ -275,13 +280,19 @@ política mantém as 2 versões mais recentes da imagem e apaga as outras com ma
 repositório não passar do nível gratuito; ela roda sozinha, cerca de uma vez por dia. A varredura
 de vulnerabilidades fica desligada, porque custa US$ 0,26 por imagem nova.
 
-Uma vez só, para o Docker enviar imagens ao Artifact Registry com o seu login do `gcloud`:
+O deploy usa a conta `deploy-github` (`infra/deploy.tf`), que só envia imagens ao repositório
+`pipeline`, só atualiza o job `ingestao` e só aceita tokens do `main`.
+
+Se o GitHub Actions estiver fora do ar, o envio manual a partir da sua máquina continua
+funcionando. Uma vez só, para o Docker enviar imagens ao Artifact Registry com o seu login do
+`gcloud`:
 
 ```powershell
 gcloud auth configure-docker us-central1-docker.pkg.dev
 ```
 
-A cada versão nova, montar e enviar a imagem com a tag do commit e a `latest`:
+Montar e enviar a imagem com a tag do commit e a `latest`, a partir da raiz e com o `main`
+atualizado:
 
 ```powershell
 $tag = git rev-parse --short HEAD
@@ -293,6 +304,13 @@ gcloud artifacts docker images list us-central1-docker.pkg.dev/br-econ-pipeline/
 
 `--platform linux/amd64` é a arquitetura do Cloud Run, e `--provenance=false` evita que o Docker
 Desktop envie um manifesto de atestado junto, que contaria como versão extra no repositório.
+
+Depois do envio manual, aponte o job para a imagem nova (o Cloud Run guarda a imagem que a tag
+indicava no último update, e a limpeza acabaria apagando a antiga):
+
+```powershell
+gcloud run jobs update ingestao --region=us-central1 --image="${imagem}:$tag"
+```
 
 ## Como rodar a ingestão no Cloud Run
 
@@ -319,16 +337,6 @@ recente primeiro); os logs também ficam no console (Cloud Run > Jobs > ingestao
 ```powershell
 gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=ingestao AND severity>=WARNING" `
   --limit=10 --format="value(jsonPayload.message,jsonPayload.exception)"
-```
-
-Depois de publicar uma imagem nova, o job precisa ser apontado para ela de novo, porque ele guarda
-a imagem que a tag `latest` indicava quando foi criado. Faça isso a cada envio: a limpeza do
-Artifact Registry guarda só as 2 versões mais recentes e acabaria apagando a que o job usa:
-
-```powershell
-gcloud run jobs update ingestao `
-  --region=us-central1 `
-  --image=us-central1-docker.pkg.dev/br-econ-pipeline/pipeline/ingestao:latest
 ```
 
 ## Como agendar a execução diária

@@ -1,0 +1,73 @@
+name: Deploy
+
+# A cada merge no main que mexe na ingestão: constrói a imagem, envia ao Artifact Registry com a
+# tag do commit e a latest, e aponta o job ingestao do Cloud Run para a tag do commit. A próxima
+# execução das 9h já usa a versão nova.
+#
+# O job é apontado para a tag do commit, e não para a latest, porque o Cloud Run guarda o digest
+# da imagem no momento do update: assim o console mostra qual commit está rodando.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ingestion/Dockerfile"
+      - "ingestion/.dockerignore"
+      - "ingestion/requirements.txt"
+      - "ingestion/src/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # o token OIDC que o GCP troca pela conta deploy-github
+
+# Dois deploys seguidos: o segundo espera o primeiro, para o job terminar na versão mais nova.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  IMAGEM: us-central1-docker.pkg.dev/br-econ-pipeline/pipeline/ingestao
+
+jobs:
+  imagem:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      # Não são segredos: sem um token deste repositório no main, eles não dão acesso a nada.
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/635518257923/locations/global/workloadIdentityPools/github/providers/github-actions
+          service_account: deploy-github@br-econ-pipeline.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@v3
+
+      - name: Login do Docker no Artifact Registry
+        run: gcloud auth configure-docker us-central1-docker.pkg.dev --quiet
+
+      # O runner já é linux/amd64, a arquitetura do Cloud Run. --provenance=false evita o
+      # manifesto de atestado, que contaria como uma versão a mais no repositório.
+      - name: Construir a imagem
+        run: |
+          tag="${GITHUB_SHA::7}"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          docker build --platform linux/amd64 --provenance=false \
+            -t "$IMAGEM:$tag" -t "$IMAGEM:latest" ingestion
+
+      # A mesma conferência do docker.yml, agora na imagem que vai para produção.
+      - name: Abrir a ingestão (--help)
+        run: docker run --rm "$IMAGEM:$TAG" --help
+
+      - name: Enviar ao Artifact Registry
+        run: docker push --all-tags "$IMAGEM"
+
+      - name: Apontar o job para a imagem nova
+        run: |
+          gcloud run jobs update ingestao \
+            --region=us-central1 --project=br-econ-pipeline \
+            --image="$IMAGEM:$TAG"
+
+      - name: Resumo
+        run: echo "Job \`ingestao\` atualizado para \`$IMAGEM:$TAG\`." >> "$GITHUB_STEP_SUMMARY"

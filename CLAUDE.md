@@ -94,8 +94,10 @@ credenciais e passe `GOOGLE_APPLICATION_CREDENTIALS`, `GOOGLE_CLOUD_PROJECT` e `
 
 Repositório Docker `pipeline` no Artifact Registry (`us-central1`), imagem
 `us-central1-docker.pkg.dev/br-econ-pipeline/pipeline/ingestao`, com tags do commit e `latest`.
-O repositório está em `infra/artifact_registry.tf`; o envio, no README ("Como publicar a imagem"). O build do envio
-usa `--platform linux/amd64 --provenance=false`.
+O repositório está em `infra/artifact_registry.tf`. O envio é automático: o workflow `deploy.yml`,
+a cada merge no `main` que mexe na ingestão, constrói a imagem (`--platform linux/amd64
+--provenance=false`), envia e roda `gcloud run jobs update ingestao` com a tag do commit, pela conta
+`deploy-github` (`infra/deploy.tf`). O envio manual está no README ("Como publicar a imagem").
 
 ### Rodar no Cloud Run
 
