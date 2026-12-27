@@ -7,7 +7,7 @@ antes de começar uma tarefa.
 
 Pipeline batch diário de indicadores econômicos do BCB (API SGS) no Google Cloud,
 só no nível gratuito (Always Free). Hoje existem a ingestão em Python (`ingestion/`) e o projeto dbt (`transform/`, com a fonte
-bronze e o staging; os marts ainda não existem); Terraform, Cloud Run e o dashboard ainda não existem.
+bronze, o staging e o mart mensal); Terraform, Cloud Run e o dashboard ainda não existem.
 
 ## Comandos
 
@@ -103,6 +103,12 @@ Staging (view em `silver`) e seus testes:
 
 ```bash
 dbt build --select stg_bcb_series
+```
+
+Tudo (silver e gold), com os testes de dados e o teste unitário do mart:
+
+```bash
+dbt build
 ```
 
 ## Regras de trabalho
