@@ -14,7 +14,7 @@ Fonte: API SGS do Banco Central → data lake no Cloud Storage → BigQuery
 | 1 | Ingestão local em Python (incremental, retry, testada) | feita |
 | 2 | Data lake no GCS e camada bronze no BigQuery | feita |
 | 3 | dbt: staging, marts, testes e docs | feita |
-| 4 | Container, Cloud Run Job e Cloud Scheduler | em andamento |
+| 4 | Container, Cloud Run Job, Cloud Scheduler, dbt diário e alerta | feita |
 | 5 | Terraform e GitHub Actions | pendente |
 | 6 | Dashboard e README de portfólio | pendente |
 
@@ -49,6 +49,7 @@ ingestion/
 │   ├── load_gcs.py           # envia o bruto ao Cloud Storage em NDJSON
 │   ├── load_bq.py            # carrega o lake na tabela bronze do BigQuery
 │   ├── logging_config.py     # logs estruturados em JSON
+│   ├── conferencia.py        # confere se a ingestão de hoje deu certo no Cloud Run
 │   └── main.py               # ponto de entrada
 ├── tests/
 ├── Dockerfile                # imagem do Cloud Run Job (só requirements.txt e src/)
@@ -394,6 +395,25 @@ bq query --use_legacy_sql=false --location=us-central1 `
 bq query --use_legacy_sql=false --location=us-central1 `
   "GRANT ``roles/bigquery.dataEditor`` ON SCHEMA ``br-econ-pipeline.gold`` TO 'serviceAccount:$dbt'"
 ```
+
+### Aviso de falha
+
+Antes do dbt, o workflow confere a execução mais recente do dia do job `ingestao` no Cloud Run
+(`ingestion/src/conferencia.py`). Se ela falhou, ainda não terminou ou nem rodou, o workflow falha
+e o GitHub manda um e-mail de "workflow run failed" para quem fez o último commit no agendamento do
+workflow. Não há alerta do Cloud Monitoring, que passa a ser cobrado a partir de setembro de 2027.
+
+A conferência precisa ler as execuções do job (uma vez só):
+
+```powershell
+gcloud run jobs add-iam-policy-binding ingestao `
+  --region=us-central1 `
+  --member="serviceAccount:dbt-github@br-econ-pipeline.iam.gserviceaccount.com" `
+  --role=roles/run.viewer
+```
+
+Para receber o e-mail, confira em GitHub > Settings > Notifications > System > Actions se está
+marcado "Email" e "Only notify for failed workflows".
 
 Para testar sem esperar as 9h30: no GitHub, abra **Actions > dbt diário > Run workflow** (no
 `main`). O job `dbt-build` deve terminar verde, com `Completed successfully` no passo do `dbt build`.

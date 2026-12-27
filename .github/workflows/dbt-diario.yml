@@ -1,6 +1,6 @@
 name: dbt diário
 
-# Atualiza a silver e a gold todo dia, depois da ingestão das 9h no Cloud Run. Roda aqui, e não
+# Confere a ingestão do dia e atualiza a silver e a gold, depois da ingestão das 9h no Cloud Run. Roda aqui, e não
 # na imagem do Cloud Run, porque o dbt-bigquery deixa a imagem com ~300 MB comprimida, e duas
 # versões passariam dos 0,5 GB grátis do Artifact Registry.
 #
@@ -37,11 +37,23 @@ jobs:
           workload_identity_provider: projects/635518257923/locations/global/workloadIdentityPools/github/providers/github-actions
           service_account: dbt-github@br-econ-pipeline.iam.gserviceaccount.com
 
+      - uses: google-github-actions/setup-gcloud@v2
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: transform/requirements.txt
+
+      # Este é o alerta de falha: se a ingestão das 9h falhou, não terminou ou nem rodou, o job
+      # para aqui, e o GitHub manda o e-mail de workflow com falha. Não precisa de alerta pago.
+      - name: Conferir a ingestão de hoje no Cloud Run
+        working-directory: ingestion
+        shell: bash
+        run: |
+          gcloud run jobs executions list --job=ingestao --region=us-central1 \
+            --project=br-econ-pipeline --limit=10 --format=json \
+            | python -m src.conferencia
 
       - name: Instalar o dbt
         run: pip install -r requirements.txt

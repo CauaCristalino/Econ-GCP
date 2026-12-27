@@ -314,8 +314,15 @@ roda no `main`, nunca em PR.
   tokens com `repository_id` deste repositório e `ref` `refs/heads/main`. O token vira a conta
   `dbt-github` (`roles/iam.workloadIdentityUser` para o `principalSet` do repositório). O
   provedor e a conta ficam no workflow em texto, porque não são segredos.
-- **Conta `dbt-github`:** `roles/bigquery.jobUser` no projeto, `dataViewer` na `bronze` e
-  `dataEditor` na `silver` e na `gold`. Ela não toca no bucket nem no Cloud Run.
+- **Conta `dbt-github`:** `roles/bigquery.jobUser` no projeto, `dataViewer` na `bronze`,
+  `dataEditor` na `silver` e na `gold` e `roles/run.viewer` só no job `ingestao` (para o aviso de
+  falha). Ela não toca no bucket e não dispara o job.
+- **Aviso de falha:** antes do dbt, `src/conferencia.py` lê as execuções do job (`gcloud run jobs
+  executions list --format=json`) e olha a mais recente criada hoje no fuso de Brasília. Sai com 1
+  se não houver nenhuma (a ingestão nem rodou), se a condição `Completed` for `False` (falhou) ou
+  ainda não for `True` (não terminou). Vale a mais recente para uma nova execução à mão com sucesso
+  apagar o aviso. O workflow para nesse passo, e o e-mail de falha do GitHub é o alerta. O alerta do
+  Cloud Monitoring avisaria antes, mas é cobrado a partir de setembro de 2027.
 - O GitHub desliga workflows agendados de repositórios públicos depois de 60 dias sem atividade no
   repositório; aí é preciso religar o workflow na aba Actions.
 

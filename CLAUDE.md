@@ -120,6 +120,14 @@ Brasília) e à mão (`workflow_dispatch`), com a conta `dbt-github` pela Worklo
 Federation (pool `github`, provedor `github-actions`, só este repositório no `main`). Configuração
 no README ("Como o dbt roda todo dia").
 
+Antes do dbt, o workflow roda o aviso de falha: `src/conferencia.py` lê as execuções do job
+`ingestao` e sai com 1 se a de hoje (fuso de Brasília) falhou, não terminou ou nem rodou. Para
+testar à mão (a partir de `ingestion/`):
+
+```bash
+gcloud run jobs executions list --job=ingestao --region=us-central1 --limit=10 --format=json | python -m src.conferencia
+```
+
 ### Rodar o dbt
 
 Instalar (a partir da raiz, com a `.venv` ativa):
