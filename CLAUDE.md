@@ -66,8 +66,10 @@ Opções:
 
 - `--saida <pasta>` (padrão `data/raw`, relativo à pasta atual). O bruto vai para
   `ingestion/data/raw/bcb/serie=<codigo>/ingestion_date=AAAA-MM-DD/dados.json`.
-- `--bucket <nome>` (padrão: variável de ambiente `BUCKET_RAW`). Envia também ao Cloud Storage,
-  usando as credenciais do `gcloud auth application-default login`. Sem bucket, grava só local.
+- `--bucket <nome>` (padrão: variável de ambiente `BUCKET_RAW`). Envia também ao Cloud Storage e
+  carrega a tabela `bronze.bcb_series_raw`, usando as credenciais do
+  `gcloud auth application-default login` e o projeto do `gcloud config set project`.
+  Sem bucket, grava só local.
 
 O processo sai com código 1 se alguma série falhar.
 
@@ -106,7 +108,7 @@ O processo sai com código 1 se alguma série falhar.
 - **ruff** com linha de 100 caracteres e regras E, F, I, UP e B. Imports ordenados e absolutos a
   partir de `src` (`from src.extract import Registro`).
 - **Constantes em `config.py`**, acessadas como `config.NOME` (nunca valores soltos no meio do código).
-- **Injete as dependências** (sessão HTTP, cliente do GCS, `sleep`, data de hoje, pasta raiz) por
+- **Injete as dependências** (sessão HTTP, clientes do GCS e do BigQuery, `sleep`, data de hoje, pasta raiz) por
   parâmetro; não crie clientes dentro das funções de negócio.
 - **Funções pequenas e puras** onde der; E/S fica nas bordas. Funções internas começam com `_`.
 - **Erros esperados** viram `ExtractError` (ou uma exceção de domínio equivalente) com uma

@@ -12,7 +12,7 @@ Fonte: API SGS do Banco Central → data lake no Cloud Storage → BigQuery
 | --- | --- | --- |
 | 0 | Projeto GCP, alerta de orçamento, APIs | feita |
 | 1 | Ingestão local em Python (incremental, retry, testada) | feita |
-| 2 | Data lake no GCS e camada bronze no BigQuery | em andamento (envio ao GCS ligado; falta o BigQuery) |
+| 2 | Data lake no GCS e camada bronze no BigQuery | em andamento (GCS e bronze ligados; falta ler a última data da nuvem) |
 | 3 | dbt: staging, marts, testes e docs | pendente |
 | 4 | Container, Cloud Run Job e Cloud Scheduler | pendente |
 | 5 | Terraform e GitHub Actions | pendente |
@@ -44,6 +44,7 @@ ingestion/
 │   ├── extract.py            # chamadas à API SGS com retry e carga incremental
 │   ├── local_store.py        # grava o JSON bruto no layout particionado
 │   ├── load_gcs.py           # envia o bruto ao Cloud Storage em NDJSON
+│   ├── load_bq.py            # carrega o lake na tabela bronze do BigQuery
 │   ├── logging_config.py     # logs estruturados em JSON
 │   └── main.py               # ponto de entrada
 ├── tests/
@@ -95,15 +96,17 @@ python -m src.main
 O dado bruto vai para `ingestion/data/raw/bcb/serie=<codigo>/ingestion_date=AAAA-MM-DD/dados.json`.
 A pasta `data/` não é versionada. Para gravar em outra pasta, use `--saida <pasta>`.
 
-Para enviar também ao data lake, informe o bucket com `--bucket` ou com a variável de ambiente
-`BUCKET_RAW`. É preciso ter as credenciais do GCP na máquina
-(`gcloud auth application-default login`):
+Para enviar também ao data lake e carregar a camada bronze, informe o bucket com `--bucket` ou
+com a variável de ambiente `BUCKET_RAW`. É preciso ter as credenciais do GCP na máquina
+(`gcloud auth application-default login`) e o projeto padrão configurado
+(`gcloud config set project br-econ-pipeline`), porque o job do BigQuery roda nesse projeto:
 
 ```bash
 python -m src.main --bucket br-econ-pipeline-raw
 ```
 
 O objeto vai para `gs://<bucket>/bcb/serie=<codigo>/ingestion_date=AAAA-MM-DD/dados.json`, em NDJSON.
+Depois dos uploads, os arquivos do dia são carregados na tabela `bronze.bcb_series_raw`.
 Sem bucket, a ingestão grava só no disco local e não precisa de credenciais.
 
 ## Como contribuir
@@ -135,5 +138,9 @@ Sem bucket, a ingestão grava só no disco local e não precisa de credenciais.
   execução pede o mesmo período de novo, sem deixar buraco no lake.
 - **Mesmo layout particionado** do armazenamento local (`bcb/serie=<codigo>/ingestion_date=...`),
   e o objeto do dia é sobrescrito, o que mantém a carga idempotente.
+- **Bronze particionada por dia de ingestão:** cada execução substitui só a partição do dia
+  (WRITE_TRUNCATE em `bcb_series_raw$AAAAMMDD`) com todos os arquivos daquele dia no bucket.
+  Rodar de novo no mesmo dia refaz a partição, sem duplicar linhas. A data fica na pseudocoluna
+  `_PARTITIONDATE`, e `data` e `valor` continuam como texto até o dbt.
 - **Região `us-central1`:** o nível gratuito do Cloud Storage só cobre armazenamento regional
   em algumas regiões dos EUA.

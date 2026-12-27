@@ -15,10 +15,12 @@ extract.py ── retry, validação do corpo, deduplicação por data
 main.py
     ├── 1º load_gcs.py ────► gs://<bucket>/bcb/serie=<c>/ingestion_date=<d>/dados.json  (com bucket)
     │
-    └── 2º local_store.py ─► data/raw/bcb/serie=<c>/ingestion_date=<d>/dados.json      (sempre)
+    ├── 2º local_store.py ─► data/raw/bcb/serie=<c>/ingestion_date=<d>/dados.json      (sempre)
+    │
+    └── 3º load_bq.py ─────► bronze.bcb_series_raw, partição do dia               (com bucket)
                                   │
                                   ▼
-                        BigQuery bronze → silver → gold (dbt)          (planejado)
+                        silver → gold (dbt)                             (planejado)
                                   │
                                   ▼
                            Looker Studio                                (planejado)
@@ -34,10 +36,11 @@ Cloud Run Job disparado pelo Cloud Scheduler.
 | Linguagem | Python 3.12 |
 | HTTP | `requests` |
 | Cloud Storage | `google-cloud-storage` |
+| BigQuery | `google-cloud-bigquery` |
 | Testes | `pytest`, `responses`, `unittest.mock` |
 | Qualidade | `ruff` (lint e formatação), `mypy --strict` |
 | CI | GitHub Actions |
-| Planejado | BigQuery, dbt, Cloud Run, Cloud Scheduler, Terraform, Looker Studio |
+| Planejado | dbt, Cloud Run, Cloud Scheduler, Terraform, Looker Studio |
 
 As versões estão em `ingestion/requirements*.txt` e a configuração das ferramentas, no `pyproject.toml`.
 
@@ -79,10 +82,18 @@ Os dois usam o caminho `bcb/serie=<codigo>/ingestion_date=AAAA-MM-DD/dados.json`
 `ingestion_date` é a data da execução (`date.today()`), não a data do dado.
 Séries sem registros novos não geram arquivo local.
 
-### BigQuery
+### BigQuery: `bronze.bcb_series_raw`
 
-Só o dataset `bronze` existe, criado no console. As tabelas das camadas bronze, silver e gold
-entram nas Fases 2 e 3 (ver [PLAN](PLAN.md)).
+| Coluna | Tipo | Origem |
+| --- | --- | --- |
+| `codigo_serie` | INT64 | linha do NDJSON |
+| `data` | STRING | linha do NDJSON (`dd/MM/aaaa`) |
+| `valor` | STRING | linha do NDJSON |
+| `_PARTITIONDATE` | DATE (pseudocoluna) | partição escolhida na carga (= `ingestion_date`) |
+
+Particionada por dia de ingestão. Uma mesma data pode aparecer em várias partições (a carga
+histórica e as incrementais se sobrepõem); a deduplicação por série e data fica no staging do dbt.
+As camadas silver e gold entram na Fase 3 (ver [PLAN](PLAN.md)).
 
 ## 4. Integrações
 
@@ -114,6 +125,19 @@ vinha nas duas pontas de uma emenda. `_filtrar_e_deduplicar` mantém um registro
 - O upload vem antes da gravação local. Como a "última data carregada" é lida do disco, um upload
   que falha não deixa arquivo local, e a próxima execução pede o mesmo período de novo.
 - Uma falha de gravação (`GoogleAPIError` ou `OSError`) conta como falha só daquela série.
+
+### BigQuery
+
+- `carregar_bronze` recebe um `DestinoBq` (cliente e tabela) e cria a tabela na primeira vez
+  (`create_table(..., exists_ok=True)`).
+- Um único job de carga por execução, depois de todos os uploads, com a URI curinga
+  `gs://<bucket>/bcb/serie=*/ingestion_date=<d>/dados.json` e WRITE_TRUNCATE na partição
+  `bcb_series_raw$AAAAMMDD`. A partição fica igual ao que o lake tem naquele dia.
+- Sem nenhum upload na execução, não há carga (o curinga não acharia arquivo).
+- Uma falha na carga conta 1 falha. O bruto continua no lake e no disco; rodar de novo no
+  mesmo dia refaz o upload e a carga.
+- O projeto do job vem das credenciais (`gcloud config set project`); a região vem do dataset.
+- Jobs de carga a partir do GCS não são cobrados.
 - Recursos criados no console, ainda fora do Terraform: projeto `br-econ-pipeline`, bucket
   `br-econ-pipeline-raw` e dataset `bronze`, todos em `us-central1`.
 

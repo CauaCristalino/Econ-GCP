@@ -5,10 +5,11 @@ from unittest.mock import MagicMock
 
 import pytest
 import responses
-from google.api_core.exceptions import ServiceUnavailable
+from google.api_core.exceptions import BadRequest, ServiceUnavailable
 
 from src import config
 from src.config import Serie
+from src.load_bq import DestinoBq
 from src.load_gcs import CONTENT_TYPE_NDJSON, DestinoGcs, caminho_objeto
 from src.local_store import caminho_particao, salvar_bruto, ultima_data_carregada
 from src.main import executar, ler_argumentos
@@ -131,3 +132,47 @@ def test_ler_argumentos_opcao_bucket_tem_prioridade_sobre_a_variavel(
 def test_ler_argumentos_variavel_vazia_conta_como_ausente(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(config.VARIAVEL_BUCKET, "")
     assert ler_argumentos([]).bucket is None
+
+
+def _destinos() -> tuple[DestinoGcs, DestinoBq]:
+    cliente_bq = MagicMock()
+    cliente_bq.project = "projeto-teste"
+    cliente_bq.load_table_from_uri.return_value.output_rows = 1
+    return DestinoGcs(MagicMock(), "meu-bucket"), DestinoBq(cliente_bq, "bronze.tabela")
+
+
+@responses.activate
+def test_executar_carrega_a_bronze_uma_vez_depois_dos_uploads(tmp_path: Path) -> None:
+    responses.get(URL_433, json=[{"data": "01/06/2024", "valor": "0.21"}])
+    responses.get(URL_189, json=[{"data": "01/06/2024", "valor": "0.81"}])
+    gcs, bq = _destinos()
+
+    falhas = executar(tmp_path, date(2024, 6, 15), series=(IPCA, IGPM), gcs=gcs, bq=bq)
+
+    assert falhas == 0
+    bq.cliente.load_table_from_uri.assert_called_once()
+    uri, destino = bq.cliente.load_table_from_uri.call_args.args
+    assert uri == "gs://meu-bucket/bcb/serie=*/ingestion_date=2024-06-15/dados.json"
+    assert destino == "bronze.tabela$20240615"
+
+
+@responses.activate
+def test_executar_sem_nenhum_upload_nao_carrega_a_bronze(tmp_path: Path) -> None:
+    responses.get(URL_433, status=404)
+    gcs, bq = _destinos()
+
+    assert executar(tmp_path, date(2024, 6, 15), series=(IPCA,), gcs=gcs, bq=bq) == 0
+
+    bq.cliente.load_table_from_uri.assert_not_called()
+
+
+@responses.activate
+def test_executar_falha_na_bronze_conta_uma_falha_e_mantem_o_bruto(tmp_path: Path) -> None:
+    responses.get(URL_433, json=[{"data": "01/06/2024", "valor": "0.21"}])
+    gcs, bq = _destinos()
+    bq.cliente.load_table_from_uri.return_value.result.side_effect = BadRequest("arquivo inválido")
+    hoje = date(2024, 6, 15)
+
+    assert executar(tmp_path, hoje, series=(IPCA,), gcs=gcs, bq=bq) == 1
+
+    assert caminho_particao(tmp_path, 433, hoje).exists()

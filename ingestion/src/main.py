@@ -7,12 +7,16 @@ import sys
 from datetime import date
 from pathlib import Path
 
+# Import pelo caminho completo: o google-cloud-bigquery publica tipos para o pacote google.cloud,
+# e aí o mypy não acharia o storage (que não publica) num `from google.cloud import storage`.
+import google.cloud.storage as storage
 import requests
 from google.api_core.exceptions import GoogleAPIError
-from google.cloud import storage
+from google.cloud import bigquery
 
 from src import config
 from src.extract import ExtractError, Registro, extrair_serie
+from src.load_bq import DestinoBq, carregar_bronze, uri_do_dia
 from src.load_gcs import DestinoGcs, salvar_bruto_gcs
 from src.local_store import salvar_bruto, ultima_data_carregada
 from src.logging_config import configurar_logging
@@ -26,9 +30,14 @@ def executar(
     series: tuple[config.Serie, ...] = config.SERIES,
     *,
     gcs: DestinoGcs | None = None,
+    bq: DestinoBq | None = None,
 ) -> int:
-    """Extrai cada série e grava o bruto. Devolve quantas séries falharam."""
+    """Extrai cada série, grava o bruto e carrega a bronze. Devolve quantas etapas falharam.
+
+    Cada série que falha conta 1, e a carga da bronze que falha conta mais 1.
+    """
     falhas = 0
+    enviadas = 0
     with requests.Session() as session:
         for serie in series:
             try:
@@ -47,7 +56,29 @@ def executar(
                 # OSError cobre o disco local e os erros de rede do requests.
                 logger.exception("falha ao gravar o bruto", extra={"serie": serie.codigo})
                 falhas += 1
+                continue
+            enviadas += 1
+
+    if gcs is not None and bq is not None and enviadas:
+        falhas += _carregar_bronze(gcs.bucket, bq, hoje)
     return falhas
+
+
+def _carregar_bronze(bucket: str, bq: DestinoBq, hoje: date) -> int:
+    """Carrega na bronze os arquivos do dia no bucket. Devolve 1 se falhar, 0 se der certo.
+
+    Só roda depois dos uploads, e só se algum deu certo: sem arquivo do dia no bucket,
+    o curinga não encontraria nada e a carga falharia. Se ela falhar, o dado continua
+    no lake; rodar de novo no mesmo dia refaz o upload e a carga da partição.
+    """
+    uri = uri_do_dia(bucket, hoje)
+    try:
+        linhas = carregar_bronze(bq, uri, hoje)
+    except (GoogleAPIError, OSError):
+        logger.exception("falha ao carregar a bronze", extra={"tabela": bq.tabela, "uri": uri})
+        return 1
+    logger.info("bronze carregada", extra={"tabela": bq.tabela, "linhas": linhas})
+    return 0
 
 
 def _gravar(
@@ -75,7 +106,7 @@ def ler_argumentos(argv: list[str] | None = None) -> argparse.Namespace:
         # Variável vazia conta como ausente, para não tentar enviar a um bucket sem nome.
         default=os.environ.get(config.VARIAVEL_BUCKET) or None,
         help=f"bucket do data lake (padrão: variável {config.VARIAVEL_BUCKET}); "
-        "sem ele, grava só no disco local",
+        f"com ele, também carrega a tabela {config.TABELA_BRONZE}; sem ele, grava só local",
     )
     return parser.parse_args(argv)
 
@@ -83,9 +114,13 @@ def ler_argumentos(argv: list[str] | None = None) -> argparse.Namespace:
 def main() -> int:
     args = ler_argumentos()
     configurar_logging()
-    # O cliente só é criado com bucket: sem ele, a ingestão não precisa de credenciais do GCP.
-    gcs = DestinoGcs(storage.Client(), args.bucket) if args.bucket else None
-    falhas = executar(args.saida, date.today(), gcs=gcs)
+    gcs: DestinoGcs | None = None
+    bq: DestinoBq | None = None
+    # Os clientes só são criados com bucket: sem ele, a ingestão não precisa de credenciais.
+    if args.bucket:
+        gcs = DestinoGcs(storage.Client(), args.bucket)
+        bq = DestinoBq(bigquery.Client(), config.TABELA_BRONZE)
+    falhas = executar(args.saida, date.today(), gcs=gcs, bq=bq)
     return 1 if falhas else 0
 
 

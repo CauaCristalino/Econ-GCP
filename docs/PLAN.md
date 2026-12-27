@@ -27,18 +27,18 @@ Itens marcados como *a definir* ainda dependem de uma decisão.
   1. ✅ Bucket por `--bucket` ou pela variável `BUCKET_RAW`; sem bucket, só local.
   2. ✅ `salvar_bruto_gcs` chamado no `executar`, com o `DestinoGcs` injetado.
   3. ✅ Falha de upload conta como falha da série; o upload vem antes do disco local.
+- ✅ Carga completa do histórico das 4 séries no bucket, conferida no console.
+- ✅ `load_bq.py`: tabela `bronze.bcb_series_raw` particionada por dia de ingestão, com
+  WRITE_TRUNCATE na partição do dia e um job por execução.
+- ✅ `load_bq` ligado ao `main.py`, depois dos uploads; falha na carga conta 1 falha.
 
 Próximos passos:
 
-4. ⬜ **Última data carregada a partir da nuvem** (GCS ou BigQuery, *a definir*).
+1. ⬜ **Verificação manual da bronze:** rodar duas vezes no mesmo dia e conferir com uma consulta
+   que o número de linhas da partição não muda.
+2. ⬜ **Última data carregada a partir da nuvem** (GCS ou BigQuery, *a definir*).
    Teste: com objetos simulados, a partição de hoje é ignorada, como no local.
-5. ⬜ **Verificação manual:** rodar contra o bucket real e listar com `gcloud storage ls`.
-6. ⬜ **`load_bq.py`:** carregar o NDJSON do dia na tabela bronze, particionada por `ingestion_date`,
-   de forma idempotente (WRITE_TRUNCATE na partição ou MERGE, *a definir*).
-   Teste: o job de carga recebe o URI, o schema e a partição certos (cliente com mock).
-7. ⬜ **Ligar o `load_bq` ao `main.py`** depois do upload.
-   Teste: rodar duas vezes no mesmo dia não duplica linhas (verificação com consulta no BigQuery).
-8. ⬜ **Atualizar o README e a `docs/ARCHITECTURE.md`** com a Fase 2 concluída.
+3. ⬜ **Atualizar o README e a `docs/ARCHITECTURE.md`** com a Fase 2 concluída.
 
 ## Fase 3: dbt ⬜
 
@@ -76,6 +76,8 @@ Próximos passos:
 
 Encontrados na análise do código; ainda não corrigidos.
 
+- Se a carga da bronze falhar e ninguém rodar de novo no mesmo dia, a partição daquele dia fica
+  vazia no BigQuery, embora o dado esteja no lake. Ainda não há opção para recarregar um dia.
 - O bruto local é uma lista JSON e o do GCS é NDJSON; a função `salvar_bruto` existe nos dois
   formatos com nomes parecidos.
 - `ultima_data_carregada` só lê o disco local; num container efêmero, toda execução faria a carga

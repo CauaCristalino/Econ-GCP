@@ -10,7 +10,9 @@ import json
 from dataclasses import dataclass
 from datetime import date
 
-from google.cloud import storage
+# Import pelo caminho completo: o google-cloud-bigquery publica tipos para o pacote google.cloud,
+# e aí o mypy não acharia o storage (que não publica) num `from google.cloud import storage`.
+import google.cloud.storage as storage
 
 from src.extract import Registro
 
