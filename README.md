@@ -13,7 +13,7 @@ Fonte: API SGS do Banco Central → data lake no Cloud Storage → BigQuery
 | 0 | Projeto GCP, alerta de orçamento, APIs | feita |
 | 1 | Ingestão local em Python (incremental, retry, testada) | feita |
 | 2 | Data lake no GCS e camada bronze no BigQuery | feita |
-| 3 | dbt: staging, marts, testes e docs | em andamento (projeto e fonte bronze criados; faltam os modelos) |
+| 3 | dbt: staging, marts, testes e docs | em andamento (fonte bronze e staging prontos; faltam os marts) |
 | 4 | Container, Cloud Run Job e Cloud Scheduler | pendente |
 | 5 | Terraform e GitHub Actions | pendente |
 | 6 | Dashboard e README de portfólio | pendente |
@@ -52,8 +52,9 @@ ingestion/
 └── requirements-dev.txt
 transform/                    # projeto dbt (silver e gold no BigQuery)
 ├── models/
-│   ├── staging/              # silver: fonte bronze (sources.yml), tipagem e deduplicação
+│   ├── staging/              # silver: fonte bronze (sources.yml) e stg_bcb_series
 │   └── marts/                # gold: métricas para o dashboard
+├── tests/                    # testes próprios (série + data única no staging)
 ├── dbt_project.yml
 ├── profiles.yml              # perfil do BigQuery (sem segredo; usa o login do gcloud)
 └── requirements.txt          # dbt-core e dbt-bigquery
@@ -142,6 +143,15 @@ dbt test --select "source:bronze"
 ```
 
 O frescor avisa quando a última carga tem mais de 48 horas e falha com mais de 96.
+
+Para criar a camada silver e rodar os testes dela:
+
+```bash
+dbt build --select stg_bcb_series
+```
+
+A view `silver.stg_bcb_series` tem uma linha por série e data, com `data` como DATE e `valor`
+como NUMERIC.
 
 ## Como contribuir
 
