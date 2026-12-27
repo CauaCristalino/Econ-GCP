@@ -13,7 +13,7 @@ Fonte: API SGS do Banco Central → data lake no Cloud Storage → BigQuery
 | 0 | Projeto GCP, alerta de orçamento, APIs | feita |
 | 1 | Ingestão local em Python (incremental, retry, testada) | feita |
 | 2 | Data lake no GCS e camada bronze no BigQuery | feita |
-| 3 | dbt: staging, marts, testes e docs | em andamento (projeto criado; falta a fonte e os modelos) |
+| 3 | dbt: staging, marts, testes e docs | em andamento (projeto e fonte bronze criados; faltam os modelos) |
 | 4 | Container, Cloud Run Job e Cloud Scheduler | pendente |
 | 5 | Terraform e GitHub Actions | pendente |
 | 6 | Dashboard e README de portfólio | pendente |
@@ -52,7 +52,7 @@ ingestion/
 └── requirements-dev.txt
 transform/                    # projeto dbt (silver e gold no BigQuery)
 ├── models/
-│   ├── staging/              # silver: tipagem e deduplicação da bronze
+│   ├── staging/              # silver: fonte bronze (sources.yml), tipagem e deduplicação
 │   └── marts/                # gold: métricas para o dashboard
 ├── dbt_project.yml
 ├── profiles.yml              # perfil do BigQuery (sem segredo; usa o login do gcloud)
@@ -133,6 +133,15 @@ dbt debug
 ```
 
 Se tudo estiver certo, o `dbt debug` termina com `All checks passed!`.
+
+Para conferir a bronze (frescor e testes de coluna):
+
+```bash
+dbt source freshness
+dbt test --select "source:bronze"
+```
+
+O frescor avisa quando a última carga tem mais de 48 horas e falha com mais de 96.
 
 ## Como contribuir
 

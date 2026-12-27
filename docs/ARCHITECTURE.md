@@ -40,7 +40,7 @@ Cloud Run Job disparado pelo Cloud Scheduler.
 | Testes | `pytest`, `responses`, `unittest.mock` |
 | Qualidade | `ruff` (lint e formatação), `mypy --strict` |
 | CI | GitHub Actions |
-| Transformação | dbt Core com `dbt-bigquery` (projeto em `transform/`, ainda sem modelos) |
+| Transformação | dbt Core com `dbt-bigquery` (projeto em `transform/`, com a fonte bronze e ainda sem modelos) |
 | Planejado | Cloud Run, Cloud Scheduler, Terraform, Looker Studio |
 
 As versões estão em `ingestion/requirements*.txt` e `transform/requirements.txt`; a configuração
@@ -108,6 +108,14 @@ Séries sem registros novos não geram arquivo local.
 Particionada por dia de ingestão. Uma mesma data pode aparecer em várias partições (a carga
 histórica e as incrementais se sobrepõem); a deduplicação por série e data fica no staging do dbt.
 As camadas silver e gold entram na Fase 3 (ver [PLAN](PLAN.md)).
+
+No dbt, a tabela é a fonte `bronze.bcb_series_raw` (`transform/models/staging/sources.yml`):
+
+- **Frescor** pela pseudocoluna `_PARTITIONTIME` (meia-noite UTC do dia da carga): aviso com mais
+  de 48 horas, erro com mais de 96. Com uma execução diária, um dia sem carga já gera aviso.
+  Consultar só a pseudocoluna não lê bytes da tabela.
+- **Testes de coluna:** `not_null` em `codigo_serie`, `data` e `valor`, e `accepted_values` em
+  `codigo_serie` com os 4 códigos do `config.py`. Uma série nova precisa entrar nos dois lugares.
 
 ## 4. Integrações
 
