@@ -292,12 +292,32 @@ vinha nas duas pontas de uma emenda. `_filtrar_e_deduplicar` mantém um registro
 | `commits.yml` | `conventional-commits` | todo PR | obrigatório |
 | `dbt.yml` | `dbt-parse` | todo PR e push no `main` | obrigatório |
 | `docker.yml` | `imagem` | PR e push no `main` que mexem em `ingestion/` | não obrigatório |
+| `dbt-diario.yml` | `dbt-build` | todo dia às 12h30 UTC e à mão | não é check de PR |
 | `gemini-review.yml` | `review` | PR aberto ou pronto para revisão; comentário `@gemini-cli /review` de quem tem acesso de escrita | consultivo |
 
 O `dbt-parse` roda `dbt --warn-error parse`, que confere os YAML, o Jinja e as referências entre
 modelos sem conexão com o BigQuery (o `dbt compile` precisa de credenciais). Ele não pega erro de
 SQL do BigQuery, coluna inexistente nem teste que falha nos dados: isso só aparece no `dbt build`,
 que no CI depende da Workload Identity Federation da Fase 5.
+
+O `dbt-diario` é o dbt de produção: ele escreve na `silver` e na `gold` de verdade, por isso só
+roda no `main`, nunca em PR.
+
+- **Por que no GitHub Actions:** a imagem do Cloud Run com o dbt-bigquery fica com 299 MB
+  comprimida (o pacote traz o pyarrow, o pandas e bibliotecas do Vertex AI), e duas versões
+  passariam dos 0,5 GB grátis do Artifact Registry. No GitHub, o repositório público não paga
+  minutos e nada fica guardado no GCP.
+- **Horário:** 9h30 de Brasília, meia hora depois do agendamento da ingestão. O dbt não sabe se a
+  ingestão do dia terminou; se ela falhar, o `dbt source freshness` avisa com mais de 48 horas sem
+  carga e falha com mais de 96.
+- **Workload Identity Federation:** pool `github` e provedor OIDC `github-actions`, que só aceita
+  tokens com `repository_id` deste repositório e `ref` `refs/heads/main`. O token vira a conta
+  `dbt-github` (`roles/iam.workloadIdentityUser` para o `principalSet` do repositório). O
+  provedor e a conta ficam no workflow em texto, porque não são segredos.
+- **Conta `dbt-github`:** `roles/bigquery.jobUser` no projeto, `dataViewer` na `bronze` e
+  `dataEditor` na `silver` e na `gold`. Ela não toca no bucket nem no Cloud Run.
+- O GitHub desliga workflows agendados de repositórios públicos depois de 60 dias sem atividade no
+  repositório; aí é preciso religar o workflow na aba Actions.
 
 A revisão do Gemini usa uma única chamada à API por PR, para caber na cota gratuita, que é
 contada por requisição. A chave fica no secret `GEMINI_API_KEY` e o modelo, na variável

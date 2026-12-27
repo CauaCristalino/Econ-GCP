@@ -113,6 +113,13 @@ Cloud Scheduler `ingestao-diaria` em `us-central1`, `0 9 * * *` no fuso `America
 conta `agendador-ingestao`, que só tem `roles/run.invoker` no job `ingestao`. Criação no README
 ("Como agendar a execução diária").
 
+### dbt diário
+
+O workflow `dbt-diario.yml` roda `dbt source freshness` e `dbt build` às 12h30 UTC (9h30 de
+Brasília) e à mão (`workflow_dispatch`), com a conta `dbt-github` pela Workload Identity
+Federation (pool `github`, provedor `github-actions`, só este repositório no `main`). Configuração
+no README ("Como o dbt roda todo dia").
+
 ### Rodar o dbt
 
 Instalar (a partir da raiz, com a `.venv` ativa):

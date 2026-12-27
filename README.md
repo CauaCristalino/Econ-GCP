@@ -37,6 +37,7 @@ O passo a passo detalhado está em [`docs/PLAN.md`](docs/PLAN.md).
     ├── ci.yml                # lint, formatação, tipos e testes em todo PR
     ├── commits.yml           # mensagens no padrão Conventional Commits
     ├── dbt.yml               # valida o projeto dbt (dbt parse, sem GCP)
+    ├── dbt-diario.yml        # dbt build diário na silver e na gold (9h30)
     ├── docker.yml            # constrói e abre a imagem da ingestão
     └── gemini-review.yml     # revisão automática por IA (consultiva)
 docs/                         # arquitetura e plano
@@ -327,6 +328,71 @@ gcloud run jobs executions list --job=ingestao --region=us-central1 --limit=3
 A execução mais recente aparece no topo; a coluna `COMPLETE` vira `1 / 1` quando ela termina bem.
 Para trocar o horário: `gcloud scheduler jobs update http ingestao-diaria --location=us-central1
 --schedule="0 10 * * *"`.
+
+## Como o dbt roda todo dia
+
+O workflow `dbt-diario.yml` roda `dbt source freshness` e `dbt build` todo dia às 9h30 de
+Brasília, meia hora depois da ingestão. Ele roda no GitHub Actions, e não no Cloud Run, porque a
+imagem com o dbt ficaria com 299 MB comprimida, e duas versões passariam dos 500 MB grátis do
+Artifact Registry.
+
+**Uso do nível gratuito:** o repositório é público, e o GitHub Actions não cobra minutos de
+repositórios públicos. No BigQuery, o `dbt build` lê poucos MB por dia, de 1 TB grátis por mês, e
+o perfil recusa qualquer consulta acima de 1 GB. A Workload Identity Federation não tem custo.
+
+O GitHub entra no GCP pela Workload Identity Federation: a cada execução, o GitHub entrega um
+token de curta duração que só vale para este repositório no `main`, e o GCP o troca pela conta de
+serviço `dbt-github`. Não existe chave guardada em lugar nenhum.
+
+Uma vez só, para criar o acesso (no PowerShell, um comando de cada vez):
+
+```powershell
+gcloud services enable iamcredentials.googleapis.com sts.googleapis.com
+
+gcloud iam workload-identity-pools create github `
+  --location=global `
+  --display-name="GitHub Actions"
+
+# Só aceita tokens deste repositório (id 1454694093) rodando no main.
+gcloud iam workload-identity-pools providers create-oidc github-actions `
+  --location=global `
+  --workload-identity-pool=github `
+  --issuer-uri="https://token.actions.githubusercontent.com" `
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id,attribute.ref=assertion.ref" `
+  --attribute-condition="assertion.repository_id=='1454694093' && assertion.ref=='refs/heads/main'"
+
+gcloud iam service-accounts create dbt-github `
+  --display-name="dbt no GitHub Actions"
+
+# Espera a conta nova valer antes de dar as permissões.
+Start-Sleep -Seconds 60
+
+$dbt = "dbt-github@br-econ-pipeline.iam.gserviceaccount.com"
+
+# O GitHub (só este repositório) pode agir como a conta dbt-github.
+gcloud iam service-accounts add-iam-policy-binding $dbt `
+  --role=roles/iam.workloadIdentityUser `
+  --member="principalSet://iam.googleapis.com/projects/635518257923/locations/global/workloadIdentityPools/github/attribute.repository_id/1454694093"
+
+# Rodar consultas no projeto.
+gcloud projects add-iam-policy-binding br-econ-pipeline `
+  --member="serviceAccount:$dbt" `
+  --role=roles/bigquery.jobUser `
+  --condition=None
+
+# Ler a bronze; ler e escrever a silver e a gold.
+bq query --use_legacy_sql=false --location=us-central1 `
+  "GRANT ``roles/bigquery.dataViewer`` ON SCHEMA ``br-econ-pipeline.bronze`` TO 'serviceAccount:$dbt'"
+
+bq query --use_legacy_sql=false --location=us-central1 `
+  "GRANT ``roles/bigquery.dataEditor`` ON SCHEMA ``br-econ-pipeline.silver`` TO 'serviceAccount:$dbt'"
+
+bq query --use_legacy_sql=false --location=us-central1 `
+  "GRANT ``roles/bigquery.dataEditor`` ON SCHEMA ``br-econ-pipeline.gold`` TO 'serviceAccount:$dbt'"
+```
+
+Para testar sem esperar as 9h30: no GitHub, abra **Actions > dbt diário > Run workflow** (no
+`main`). O job `dbt-build` deve terminar verde, com `Completed successfully` no passo do `dbt build`.
 
 ## Como rodar o dbt
 

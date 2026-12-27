@@ -1,0 +1,55 @@
+name: dbt diário
+
+# Atualiza a silver e a gold todo dia, depois da ingestão das 9h no Cloud Run. Roda aqui, e não
+# na imagem do Cloud Run, porque o dbt-bigquery deixa a imagem com ~300 MB comprimida, e duas
+# versões passariam dos 0,5 GB grátis do Artifact Registry.
+#
+# O acesso ao GCP é pela Workload Identity Federation: o GitHub entrega um token de curta duração
+# deste repositório, que o GCP troca pela conta de serviço dbt-github. Não existe chave guardada.
+on:
+  schedule:
+    # 12h30 UTC = 9h30 de Brasília, meia hora depois do agendamento da ingestão.
+    - cron: "30 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # o token OIDC que o GCP troca pela conta de serviço
+
+# Duas execuções ao mesmo tempo escreveriam nas mesmas tabelas.
+concurrency:
+  group: dbt-diario
+  cancel-in-progress: false
+
+jobs:
+  dbt-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: transform
+    steps:
+      - uses: actions/checkout@v4
+
+      # Não são segredos: sem o token deste repositório no main, eles não dão acesso a nada.
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/635518257923/locations/global/workloadIdentityPools/github/providers/github-actions
+          service_account: dbt-github@br-econ-pipeline.iam.gserviceaccount.com
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: transform/requirements.txt
+
+      - name: Instalar o dbt
+        run: pip install -r requirements.txt
+
+      # Falha se a bronze estiver há mais de 96 horas sem carga: aí a ingestão está parada, e o
+      # build só repetiria os números de dias atrás.
+      - name: Frescor da bronze
+        run: dbt source freshness
+
+      - name: Silver e gold, com os testes
+        run: dbt build
