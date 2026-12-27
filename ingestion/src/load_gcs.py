@@ -7,6 +7,7 @@ do jeito que a API devolve; a tipagem acontece no dbt.
 """
 
 import json
+from dataclasses import dataclass
 from datetime import date
 
 from google.cloud import storage
@@ -14,6 +15,18 @@ from google.cloud import storage
 from src.extract import Registro
 
 CONTENT_TYPE_NDJSON = "application/x-ndjson"
+
+
+@dataclass(frozen=True)
+class DestinoGcs:
+    """Para onde o bruto vai no Cloud Storage.
+
+    Cliente e bucket andam juntos: um sem o outro não serve para nada, então não
+    existe meio-termo em que só um deles foi informado.
+    """
+
+    cliente: storage.Client
+    bucket: str
 
 
 def caminho_objeto(codigo: int, ingestion_date: date) -> str:

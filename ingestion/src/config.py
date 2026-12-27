@@ -18,6 +18,10 @@ TIMEOUT_SEGUNDOS = 90
 MAX_TENTATIVAS = 4
 BACKOFF_BASE_SEGUNDOS = 2.0  # esperas de 2s, 4s, 8s entre as tentativas
 
+# Variável de ambiente com o nome do bucket do data lake. Sem ela (e sem --bucket),
+# a ingestão grava só no disco local.
+VARIAVEL_BUCKET = "BUCKET_RAW"
+
 
 @dataclass(frozen=True)
 class Serie:

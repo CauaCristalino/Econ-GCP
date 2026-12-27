@@ -23,16 +23,13 @@ Itens marcados como *a definir* ainda dependem de uma decisão.
 
 - ✅ Bucket e dataset `bronze` em `us-central1` (feito no console, fora do código).
 - ✅ `load_gcs.py`: caminho do objeto, NDJSON e upload, com 4 testes (PR 7).
-- 🔄 Ligar o `load_gcs` ao `main.py`. O código está pronto, mas nada o chama.
+- ✅ `load_gcs` ligado ao `main.py`:
+  1. ✅ Bucket por `--bucket` ou pela variável `BUCKET_RAW`; sem bucket, só local.
+  2. ✅ `salvar_bruto_gcs` chamado no `executar`, com o `DestinoGcs` injetado.
+  3. ✅ Falha de upload conta como falha da série; o upload vem antes do disco local.
 
 Próximos passos:
 
-1. ⬜ **Configurar o bucket:** argumento `--bucket` ou variável de ambiente (*a definir*).
-   Teste: sem bucket, a execução continua só local.
-2. ⬜ **Chamar `salvar_bruto_gcs` no `executar`** quando houver bucket, com o cliente injetado.
-   Teste: `MagicMock` recebe um upload por série com registros e nenhum para série vazia.
-3. ⬜ **Tratar falha de upload como falha da série** (soma em `falhas`, não derruba as outras).
-   Teste: um upload que lança exceção conta 1 falha e as outras séries seguem.
 4. ⬜ **Última data carregada a partir da nuvem** (GCS ou BigQuery, *a definir*).
    Teste: com objetos simulados, a partição de hoje é ignorada, como no local.
 5. ⬜ **Verificação manual:** rodar contra o bucket real e listar com `gcloud storage ls`.
@@ -79,13 +76,13 @@ Próximos passos:
 
 Encontrados na análise do código; ainda não corrigidos.
 
-- `load_gcs.py` não é chamado por ninguém.
 - O bruto local é uma lista JSON e o do GCS é NDJSON; a função `salvar_bruto` existe nos dois
   formatos com nomes parecidos.
 - `ultima_data_carregada` só lê o disco local; num container efêmero, toda execução faria a carga
   histórica completa.
-- O `executar` só captura `ExtractError`. Um arquivo local corrompido ou um erro de disco derruba
-  a execução inteira, em vez de falhar só aquela série. Não há teste desse caso.
+- Um arquivo local corrompido ou com nome de partição inválido faz `ultima_data_carregada`
+  lançar `ValueError`, que o `executar` não captura: a execução inteira para, em vez de falhar só
+  aquela série. Não há teste desse caso.
 - Os testes de `local_store` estão em `test_main.py`; não existe `test_local_store.py`.
 - `Serie.periodicidade` não é usada pelo código.
 - `.github/scripts/gemini_review.py` não tem testes e não passa pelo `mypy` do CI.

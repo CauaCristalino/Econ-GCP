@@ -11,9 +11,11 @@ API SGS (BCB)
     ▼
 extract.py ── retry, validação do corpo, deduplicação por data
     │
-    ├──► local_store.py ──► data/raw/bcb/serie=<c>/ingestion_date=<d>/dados.json    (ligado)
+    ▼
+main.py
+    ├── 1º load_gcs.py ────► gs://<bucket>/bcb/serie=<c>/ingestion_date=<d>/dados.json  (com bucket)
     │
-    └──► load_gcs.py ─────► gs://<bucket>/bcb/serie=<c>/ingestion_date=<d>/dados.json (pronto, não ligado)
+    └── 2º local_store.py ─► data/raw/bcb/serie=<c>/ingestion_date=<d>/dados.json      (sempre)
                                   │
                                   ▼
                         BigQuery bronze → silver → gold (dbt)          (planejado)
@@ -106,7 +108,12 @@ vinha nas duas pontas de uma emenda. `_filtrar_e_deduplicar` mantém um registro
 - `salvar_bruto_gcs` recebe o `storage.Client` por parâmetro e usa `upload_from_string`, que
   já repete falhas passageiras de rede.
 - Autenticação por Application Default Credentials.
-- O nome do bucket ainda não é configurável no código (ver [PLAN](PLAN.md), Fase 2).
+- O bucket vem da opção `--bucket` ou da variável de ambiente `BUCKET_RAW`. Sem nenhum dos dois,
+  o `main()` nem cria o cliente, e a ingestão grava só no disco local.
+- O `main()` monta um `DestinoGcs` (cliente e bucket juntos) e o repassa ao `executar`.
+- O upload vem antes da gravação local. Como a "última data carregada" é lida do disco, um upload
+  que falha não deixa arquivo local, e a próxima execução pede o mesmo período de novo.
+- Uma falha de gravação (`GoogleAPIError` ou `OSError`) conta como falha só daquela série.
 - Recursos criados no console, ainda fora do Terraform: projeto `br-econ-pipeline`, bucket
   `br-econ-pipeline-raw` e dataset `bronze`, todos em `us-central1`.
 
@@ -130,7 +137,8 @@ contada por requisição. A chave fica no secret `GEMINI_API_KEY` e o modelo, na
   pasta raiz chegam por parâmetro, para os testes não tocarem na rede, no disco real nem na nuvem.
 - **Constantes em `config.py`**, lidas como `config.X`.
 - **Funções pequenas e puras** onde possível; E/S nas bordas; funções internas com `_`.
-- **Exceção de domínio** (`ExtractError`) para erros esperados; o `main` captura só ela.
+- **Exceção de domínio** (`ExtractError`) para erros esperados na extração. O `executar` captura
+  ela e as falhas de gravação, para cada série falhar sozinha.
 - **Logs em JSON** com `severity` e `message` (formato do Cloud Logging) e contexto em `extra=`.
 - **Docstrings explicam o porquê** da regra.
 - **Testes:** `test_<funcao>_<comportamento>`, funções soltas, HTTP com `responses`, GCS com
