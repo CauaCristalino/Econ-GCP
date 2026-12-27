@@ -41,3 +41,6 @@ SERIES: tuple[Serie, ...] = (
     Serie(codigo=1, nome="dolar_comercial_venda", periodicidade="diaria"),
     Serie(codigo=189, nome="igpm_mensal", periodicidade="mensal"),
 )
+
+# Fuso do Brasil: o agendamento roda às 9h nele, então "hoje" para a conferência é o dia daqui.
+FUSO_BRASIL = "America/Sao_Paulo"
