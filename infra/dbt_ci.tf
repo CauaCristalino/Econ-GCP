@@ -28,7 +28,7 @@ resource "google_service_account" "dbt_ci" {
 resource "google_service_account_iam_member" "dbt_ci_wif" {
   service_account_id = google_service_account.dbt_ci.name
   role               = "roles/iam.workloadIdentityUser"
-  member             = "${local.principal_wif}/${local.sub_pull_request}"
+  member             = local.membro_pr
 }
 
 resource "google_project_iam_member" "dbt_ci_job_user" {
