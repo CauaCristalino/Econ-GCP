@@ -63,7 +63,10 @@ Itens marcados como *a definir* ainda dependem de uma decisão.
 4. ✅ Cloud Scheduler `ingestao-diaria`, todo dia às 9h de Brasília (`America/Sao_Paulo`),
    chamando a API do Cloud Run com a conta de serviço `agendador-ingestao`, que só pode executar
    o job `ingestao`. Verificação: `gcloud scheduler jobs run` cria uma execução nova do job.
-5. ⬜ Decidir onde o dbt roda na nuvem: no mesmo job, em outro job ou no CI.
+5. ✅ O dbt roda no GitHub Actions (`dbt-diario.yml`), todo dia às 9h30 de Brasília, com a conta
+   `dbt-github` pela Workload Identity Federation. A imagem do Cloud Run com o dbt ficaria com
+   299 MB comprimida, e duas versões passariam dos 0,5 GB grátis do Artifact Registry.
+   Verificação: rodar o workflow à mão (`workflow_dispatch`) e ver o `dbt build` verde.
 6. ⬜ Alerta de falha da execução (canal *a definir*).
 
 ## Fase 5: Terraform e deploy ⬜
@@ -71,7 +74,8 @@ Itens marcados como *a definir* ainda dependem de uma decisão.
 1. ⬜ Criar `infra/` com o provider e o backend do estado (local do estado *a definir*).
 2. ⬜ Importar os recursos criados à mão (bucket, dataset) com `terraform import`.
 3. ⬜ Declarar Cloud Run, Scheduler, Artifact Registry e contas de serviço.
-4. ⬜ Workflow de deploy no GitHub Actions com Workload Identity Federation.
+4. ⬜ Workflow de deploy no GitHub Actions com Workload Identity Federation (o pool `github` e o
+   provedor `github-actions` já existem desde o passo 4.5; o deploy precisa de outra conta).
 5. ⬜ `terraform plan` em PR e `apply` no merge.
 6. ⬜ `dbt build` no CI com a Workload Identity Federation, em datasets de CI separados para o PR
    não sobrescrever `silver` e `gold`.
