@@ -154,8 +154,9 @@ janela de 12 meses não pular buracos).
   nome sem o prefixo do target (o padrão do dbt criaria `silver_gold`).
 - **Tabela, não view:** o dashboard lê a gold muitas vezes; a tabela é recalculada a cada
   `dbt build` e as leituras ficam baratas.
-- **Teste unitário** (`unit_tests` no YAML do mart): com IPCA de 1% em todos os meses de 2024 e
-  Selic de 10,5%, confere o acumulado de 12 meses, o juro real e o dólar de dezembro.
+- **Testes unitários** (`unit_tests` no YAML do mart): com IPCA de 1% em todos os meses de 2024 e
+  Selic de 10,5%, conferem o acumulado de 12 meses, o juro real e o dólar de dezembro; sem o IPCA
+  de junho, conferem que o acumulado fica NULL.
 
 ## 4. Integrações
 

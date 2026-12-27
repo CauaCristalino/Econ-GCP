@@ -67,3 +67,37 @@ unit_tests:
           - {mes: "2024-10-01", ipca_12m: null, juro_real_aa: null}
           - {mes: "2024-11-01", ipca_12m: null, juro_real_aa: null}
           - {mes: "2024-12-01", ipca_12m: 12.6825, juro_real_aa: -1.9369, dolar_medio: 5.5, dolar_fim_mes: 6.0}
+
+  - name: test_mart_indicadores_mensais_sem_acumulado_com_mes_faltando
+    description: >
+      Sem o IPCA de junho, o mês entra com NULL e nenhuma janela de 12 meses fica completa, então o
+      acumulado de dezembro não é calculado.
+    model: mart_indicadores_mensais
+    given:
+      - input: ref('stg_bcb_series')
+        rows:
+          - {codigo_serie: 433, data: "2024-01-01", valor: 1.0}
+          - {codigo_serie: 433, data: "2024-02-01", valor: 1.0}
+          - {codigo_serie: 433, data: "2024-03-01", valor: 1.0}
+          - {codigo_serie: 433, data: "2024-04-01", valor: 1.0}
+          - {codigo_serie: 433, data: "2024-05-01", valor: 1.0}
+          - {codigo_serie: 433, data: "2024-07-01", valor: 1.0}
+          - {codigo_serie: 433, data: "2024-08-01", valor: 1.0}
+          - {codigo_serie: 433, data: "2024-09-01", valor: 1.0}
+          - {codigo_serie: 433, data: "2024-10-01", valor: 1.0}
+          - {codigo_serie: 433, data: "2024-11-01", valor: 1.0}
+          - {codigo_serie: 433, data: "2024-12-01", valor: 1.0}
+    expect:
+      rows:
+          - {mes: "2024-01-01", ipca_mes: 1.0, ipca_12m: null}
+          - {mes: "2024-02-01", ipca_mes: 1.0, ipca_12m: null}
+          - {mes: "2024-03-01", ipca_mes: 1.0, ipca_12m: null}
+          - {mes: "2024-04-01", ipca_mes: 1.0, ipca_12m: null}
+          - {mes: "2024-05-01", ipca_mes: 1.0, ipca_12m: null}
+          - {mes: "2024-06-01", ipca_mes: null, ipca_12m: null}
+          - {mes: "2024-07-01", ipca_mes: 1.0, ipca_12m: null}
+          - {mes: "2024-08-01", ipca_mes: 1.0, ipca_12m: null}
+          - {mes: "2024-09-01", ipca_mes: 1.0, ipca_12m: null}
+          - {mes: "2024-10-01", ipca_mes: 1.0, ipca_12m: null}
+          - {mes: "2024-11-01", ipca_mes: 1.0, ipca_12m: null}
+          - {mes: "2024-12-01", ipca_mes: 1.0, ipca_12m: null}
