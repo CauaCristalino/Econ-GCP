@@ -13,7 +13,7 @@ Fonte: API SGS do Banco Central → data lake no Cloud Storage → BigQuery
 | 0 | Projeto GCP, alerta de orçamento, APIs | feita |
 | 1 | Ingestão local em Python (incremental, retry, testada) | feita |
 | 2 | Data lake no GCS e camada bronze no BigQuery | feita |
-| 3 | dbt: staging, marts, testes e docs | pendente |
+| 3 | dbt: staging, marts, testes e docs | em andamento (projeto criado; falta a fonte e os modelos) |
 | 4 | Container, Cloud Run Job e Cloud Scheduler | pendente |
 | 5 | Terraform e GitHub Actions | pendente |
 | 6 | Dashboard e README de portfólio | pendente |
@@ -50,11 +50,18 @@ ingestion/
 ├── tests/
 ├── requirements.txt
 └── requirements-dev.txt
+transform/                    # projeto dbt (silver e gold no BigQuery)
+├── models/
+│   ├── staging/              # silver: tipagem e deduplicação da bronze
+│   └── marts/                # gold: métricas para o dashboard
+├── dbt_project.yml
+├── profiles.yml              # perfil do BigQuery (sem segredo; usa o login do gcloud)
+└── requirements.txt          # dbt-core e dbt-bigquery
 CLAUDE.md                     # guia de trabalho no repositório
 pyproject.toml                # configuração do ruff, mypy e pytest
 ```
 
-As pastas `transform/` (dbt) e `infra/` (Terraform) entram nas fases 3 e 5.
+A pasta `infra/` (Terraform) entra na Fase 5.
 
 ## Como rodar a ingestão
 
@@ -108,6 +115,24 @@ python -m src.main --bucket br-econ-pipeline-raw
 O objeto vai para `gs://<bucket>/bcb/serie=<codigo>/ingestion_date=AAAA-MM-DD/dados.json`, em NDJSON.
 Depois dos uploads, os arquivos do dia são carregados na tabela `bronze.bcb_series_raw`.
 Sem bucket, a ingestão grava só no disco local e não precisa de credenciais.
+
+## Como rodar o dbt
+
+Com o mesmo ambiente virtual ativo, instale o dbt (a partir da raiz):
+
+```bash
+python -m pip install -r transform/requirements.txt
+```
+
+Os comandos do dbt rodam de dentro de `transform/`, porque o dbt procura o `profiles.yml` primeiro
+na pasta atual. Ele usa as mesmas credenciais da ingestão (`gcloud auth application-default login`):
+
+```bash
+cd transform
+dbt debug
+```
+
+Se tudo estiver certo, o `dbt debug` termina com `All checks passed!`.
 
 ## Como contribuir
 

@@ -1,0 +1,17 @@
+# Perfil do BigQuery. Fica versionado porque não guarda segredo: a autenticação é a mesma da
+# ingestão (`gcloud auth application-default login`).
+econ_gcp:
+  target: dev
+  outputs:
+    dev:
+      type: bigquery
+      method: oauth
+      project: br-econ-pipeline
+      # Mesma região da bronze: o BigQuery não junta tabelas de regiões diferentes numa consulta.
+      location: us-central1
+      dataset: silver
+      threads: 4
+      job_execution_timeout_seconds: 300
+      job_retries: 1
+      # Trava de custo: uma consulta que leria mais de 1 GB é recusada em vez de cobrada.
+      maximum_bytes_billed: 1000000000

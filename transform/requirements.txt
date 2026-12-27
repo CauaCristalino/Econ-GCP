@@ -1,0 +1,4 @@
+# Dependências do dbt, separadas das da ingestão para não pesar no job `qualidade` do CI.
+# O dbt-core fica fixado porque o dbt-bigquery aceita versões beta do dbt-core.
+dbt-core~=1.12.8
+dbt-bigquery~=1.12.5

@@ -6,8 +6,8 @@ antes de começar uma tarefa.
 ## O projeto
 
 Pipeline batch diário de indicadores econômicos do BCB (API SGS) no Google Cloud,
-só no nível gratuito (Always Free). Hoje existe a ingestão em Python (`ingestion/`);
-dbt, Terraform, Cloud Run e o dashboard ainda não existem.
+só no nível gratuito (Always Free). Hoje existem a ingestão em Python (`ingestion/`) e o projeto dbt (`transform/`, ainda sem
+modelos); Terraform, Cloud Run e o dashboard ainda não existem.
 
 ## Comandos
 
@@ -72,6 +72,22 @@ Opções:
   Sem bucket, grava só local.
 
 O processo sai com código 1 se alguma série falhar.
+
+### Rodar o dbt
+
+Instalar (a partir da raiz, com a `.venv` ativa):
+
+```bash
+python -m pip install -r transform/requirements.txt
+```
+
+Os comandos rodam de dentro de `transform/`, onde fica o `profiles.yml` (o dbt procura nele
+primeiro na pasta atual). A autenticação é a do `gcloud auth application-default login`.
+
+```bash
+cd transform
+dbt debug
+```
 
 ## Regras de trabalho
 

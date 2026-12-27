@@ -35,9 +35,9 @@ Itens marcados como *a definir* ainda dependem de uma decisão.
 - ✅ Com BigQuery, a última data carregada vem da bronze (partição de hoje fora), o que permite
   rodar num container sem estado.
 
-## Fase 3: dbt ⬜
+## Fase 3: dbt 🔄
 
-1. ⬜ Criar o projeto em `transform/` com o perfil do BigQuery. Verificação: `dbt debug`.
+1. ✅ Criar o projeto em `transform/` com o perfil do BigQuery. Verificação: `dbt debug`.
 2. ⬜ Declarar a fonte bronze (`sources.yml`) com teste de frescor.
 3. ⬜ Modelo de staging (silver): tipar `data` como DATE e `valor` como NUMERIC, deduplicar
    por série e data. Testes: `not_null`, `unique` na combinação série + data.
