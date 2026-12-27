@@ -313,12 +313,16 @@ roda no `main`, nunca em PR.
   ingestão do dia terminou; se ela falhar, o `dbt source freshness` avisa com mais de 48 horas sem
   carga e falha com mais de 96.
 - **Workload Identity Federation:** pool `github` e provedor OIDC `github-actions`, que só aceita
-  tokens com o `repository_id` deste repositório. Cada conta de serviço só aceita tokens de uma
-  origem, pelo `sub` do token (`roles/iam.workloadIdentityUser` para um `principal://.../subject/`):
-  `dbt-github` e `terraform-apply` aceitam `repo:CauaCristalino/Econ-GCP:ref:refs/heads/main`
-  (push, agendamento e execução à mão no `main`), e `terraform-plan` aceita
-  `repo:CauaCristalino/Econ-GCP:pull_request`. Assim um PR roda o `plan`, mas não o dbt de
-  produção nem o `apply`. O provedor e a conta ficam no workflow em texto, porque não são segredos.
+  tokens com o `repository_id` deste repositório. O atributo `attribute.origem` vale `pr` num pull
+  request, `main` quando o `ref` é `refs/heads/main` (push, agendamento e execução à mão) e `outro`
+  no resto. Cada conta de serviço só aceita uma origem (`roles/iam.workloadIdentityUser` para o
+  `principalSet://.../attribute.origem/<origem>`): `dbt-github` e `terraform-apply` aceitam `main`,
+  e `terraform-plan` aceita `pr`. Assim um PR roda o `plan`, mas não o dbt de produção nem o
+  `apply`. O `sub` do token não é usado: em repositórios criados depois de julho de 2026 (como
+  este), o GitHub inclui nele os ids do dono e do repositório, e a comparação com o formato antigo
+  (`repo:dono/repo:ref:...`) recusou o token. Os eventos com `ref` do `main` disparados por
+  comentário (`issue_comment`) também contam como `main`, mas rodam o workflow do `main`, já
+  revisado. O provedor e a conta ficam no workflow em texto, porque não são segredos.
 - **Conta `dbt-github`:** `roles/bigquery.jobUser` no projeto, `dataViewer` na `bronze`,
   `dataEditor` na `silver` e na `gold` e `roles/run.viewer` só no job `ingestao` (para o aviso de
   falha). Ela não toca no bucket e não dispara o job.

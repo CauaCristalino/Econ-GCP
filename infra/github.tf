@@ -3,7 +3,7 @@
 #
 # Duas travas em sequência:
 #   1. o provedor só aceita tokens deste repositório (attribute_condition);
-#   2. cada conta de serviço só aceita tokens de uma origem (o "sub" do token): o main ou um PR.
+#   2. cada conta de serviço só aceita tokens de uma origem (attribute.origem): o main ou um PR.
 # Assim, um PR consegue rodar o terraform plan (conta só de leitura), mas não o dbt de produção
 # nem o apply, que só aceitam o main.
 
@@ -24,6 +24,11 @@ resource "google_iam_workload_identity_pool_provider" "github_actions" {
     "google.subject"          = "assertion.sub"
     "attribute.repository_id" = "assertion.repository_id"
     "attribute.ref"           = "assertion.ref"
+    # De onde a execução veio, sem barras, para servir de nome de grupo (principalSet):
+    # "pr" num pull request, "main" no main (push, agendamento, execução à mão) e "outro" no resto.
+    # Não usa o "sub" do token porque o formato dele mudou: em repositórios criados depois de
+    # julho de 2026, ele traz também os ids do dono e do repositório.
+    "attribute.origem" = "assertion.event_name == 'pull_request' ? 'pr' : (assertion.ref == 'refs/heads/main' ? 'main' : 'outro')"
   }
 
   # Só este repositório (pelo id, que não muda se o repositório for renomeado). Até a Fase 5
@@ -32,14 +37,16 @@ resource "google_iam_workload_identity_pool_provider" "github_actions" {
 }
 
 locals {
-  principal_wif = "principal://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/subject"
+  # Todos os tokens deste repositório vindos do main, ou de um PR.
+  membro_main = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.origem/main"
+  membro_pr   = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.origem/pr"
 }
 
 # O dbt de produção (dbt-diario.yml) só roda a partir do main.
 resource "google_service_account_iam_member" "dbt_github_wif" {
   service_account_id = google_service_account.dbt_github.name
   role               = "roles/iam.workloadIdentityUser"
-  member             = "${local.principal_wif}/${local.sub_main}"
+  member             = local.membro_main
 }
 
 # --- Terraform no GitHub Actions (terraform.yml) ---
@@ -54,7 +61,7 @@ resource "google_service_account" "terraform_plan" {
 resource "google_service_account_iam_member" "terraform_plan_wif" {
   service_account_id = google_service_account.terraform_plan.name
   role               = "roles/iam.workloadIdentityUser"
-  member             = "${local.principal_wif}/${local.sub_pull_request}"
+  member             = local.membro_pr
 }
 
 # viewer lê os recursos; securityReviewer lê as permissões de cada um (o viewer não lê).
@@ -86,7 +93,7 @@ resource "google_service_account" "terraform_apply" {
 resource "google_service_account_iam_member" "terraform_apply_wif" {
   service_account_id = google_service_account.terraform_apply.name
   role               = "roles/iam.workloadIdentityUser"
-  member             = "${local.principal_wif}/${local.sub_main}"
+  member             = local.membro_main
 }
 
 # Um papel de administrador por serviço declarado em infra/, em vez do owner do projeto.
