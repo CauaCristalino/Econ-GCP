@@ -71,7 +71,7 @@ Itens marcados como *a definir* ainda dependem de uma decisão.
    terminou ou nem rodou. Sem alerta do Cloud Monitoring, que passa a ser cobrado a partir de
    setembro de 2027. Verificação: testes em `test_conferencia.py` e o workflow rodado à mão.
 
-## Fase 5: Terraform e deploy 🔄
+## Fase 5: Terraform e deploy ✅
 
 1. ✅ `infra/` com o provider `hashicorp/google` 8.12 e o estado no bucket
    `br-econ-pipeline-tfstate` (versionado, criado à mão porque o Terraform precisa dele para
@@ -90,7 +90,7 @@ Itens marcados como *a definir* ainda dependem de uma decisão.
    `gcloud run jobs update` com a tag do commit, pela conta `deploy-github`, que só faz isso.
    Verificação: rodar o workflow à mão e ver o job com a imagem do commit
    (`gcloud run jobs describe ingestao --region=us-central1`), e a execução seguinte com sucesso.
-5. 🔄 `dbt build --target ci` nos PRs (job `dbt-build` do `dbt.yml`), com a conta `dbt-ci` pela
+5. ✅ `dbt build --target ci` nos PRs (job `dbt-build` do `dbt.yml`), com a conta `dbt-ci` pela
    Workload Identity Federation, nos datasets `ci_silver` e `ci_gold` (expiração de 2 dias), para
    o PR não sobrescrever `silver` e `gold`. Verificação: o `dbt-build` deste PR roda verde, e
    `ci_gold.mart_indicadores_mensais` aparece no BigQuery.
