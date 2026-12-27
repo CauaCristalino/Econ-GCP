@@ -6,13 +6,11 @@ on:
   pull_request:
     paths:
       - "ingestion/**"
-      - "deploy/**"
       - ".github/workflows/docker.yml"
   push:
     branches: [main]
     paths:
       - "ingestion/**"
-      - "deploy/**"
       - ".github/workflows/docker.yml"
 
 permissions:
@@ -23,10 +21,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-
-      # Um JSON inválido só apareceria no gcloud, na hora de aplicar a política.
-      - name: Validar a política de limpeza do Artifact Registry
-        run: python3 -m json.tool deploy/limpeza-artifact-registry.json > /dev/null
 
       - name: Construir a imagem
         run: docker build -t ingestao ingestion

@@ -52,12 +52,11 @@ pelo Cloud Scheduler.
   (`git rev-parse --short HEAD`) e `latest`.
 - Criado com `--disable-vulnerability-scanning`: a varredura automática custa US$ 0,26 por imagem
   nova e fica ligada por padrão nos repositórios novos quando a Container Scanning API está ativa.
-- Política de limpeza (`deploy/limpeza-artifact-registry.json`): mantém as 2 versões mais
+- Política de limpeza (`infra/artifact_registry.tf`): mantém as 2 versões mais
   recentes e apaga as outras com mais de 1 dia. A regra de manter vence a de apagar. Com cerca
   de 63 MB comprimidos por versão, o repositório fica bem abaixo dos 0,5 GB gratuitos.
 - O build do envio usa `--platform linux/amd64` (arquitetura do Cloud Run) e `--provenance=false`
   (sem o manifesto de atestado que o Docker Desktop cria por padrão).
-- Criado pela linha de comando, ainda fora do Terraform (Fase 5).
 
 ### Cloud Run Job
 
@@ -113,7 +112,8 @@ só trata tabelas. A conta não tem acesso a `silver` nem `gold`: o dbt roda com
 | CI | GitHub Actions |
 | Transformação | dbt Core com `dbt-bigquery` (projeto em `transform/`: fonte bronze, staging e mart) |
 | Container | Docker (`python:3.12-slim`) |
-| Planejado | Cloud Run, Cloud Scheduler, Terraform, Looker Studio |
+| Infraestrutura | Terraform 1.17 com o provider `hashicorp/google` 8.12 (`infra/`) |
+| Planejado | Looker Studio |
 
 As versões estão em `ingestion/requirements*.txt` e `transform/requirements.txt`; a configuração
 das ferramentas, no `pyproject.toml`.
@@ -281,8 +281,8 @@ vinha nas duas pontas de uma emenda. `_filtrar_e_deduplicar` mantém um registro
   execução seguinte pede o período de novo. Sem bucket, a última data vem do disco local.
 - O projeto do job vem das credenciais (`gcloud config set project`); a região vem do dataset.
 - Jobs de carga a partir do GCS não são cobrados.
-- Recursos criados no console, ainda fora do Terraform: projeto `br-econ-pipeline`, bucket
-  `br-econ-pipeline-raw` e dataset `bronze`, todos em `us-central1`.
+- O projeto `br-econ-pipeline` foi criado no console; o bucket `br-econ-pipeline-raw` e os
+  datasets, todos em `us-central1`, estão no Terraform (`infra/`).
 
 ### GitHub Actions
 
@@ -292,6 +292,7 @@ vinha nas duas pontas de uma emenda. `_filtrar_e_deduplicar` mantém um registro
 | `commits.yml` | `conventional-commits` | todo PR | obrigatório |
 | `dbt.yml` | `dbt-parse` | todo PR e push no `main` | obrigatório |
 | `docker.yml` | `imagem` | PR e push no `main` que mexem em `ingestion/` | não obrigatório |
+| `terraform.yml` | `terraform-validate` | PR e push no `main` que mexem em `infra/` | não obrigatório |
 | `dbt-diario.yml` | `dbt-build` | todo dia às 12h30 UTC e à mão | não é check de PR |
 | `gemini-review.yml` | `review` | PR aberto ou pronto para revisão; comentário `@gemini-cli /review` de quem tem acesso de escrita | consultivo |
 
@@ -344,3 +345,30 @@ contada por requisição. A chave fica no secret `GEMINI_API_KEY` e o modelo, na
 - **Docstrings explicam o porquê** da regra.
 - **Testes:** `test_<funcao>_<comportamento>`, funções soltas, HTTP com `responses`, GCS com
   `MagicMock`, disco com `tmp_path`, retry com um `SleepFalso` e entradas com `parametrize`.
+
+## 6. Infraestrutura (`infra/`)
+
+Todos os recursos do GCP, menos o projeto e o faturamento, estão no Terraform. Um arquivo por
+serviço; as permissões que valem num recurso só ficam junto desse recurso.
+
+- **Estado no bucket `br-econ-pipeline-tfstate`** (backend `gcs`, prefixo `infra`): o repositório
+  é público e o estado pode guardar dados sensíveis. O backend trava o estado durante o `apply`.
+  O bucket tem versões (ficam as 10 mais recentes), para voltar atrás se um `apply` estragar o
+  arquivo. Ele é o único recurso criado à mão antes do primeiro `terraform init`, porque o
+  Terraform precisa dele para começar; depois é importado como os outros.
+- **Recursos importados, não recriados:** tudo foi criado pelo `gcloud` nas Fases 2 a 4. Os blocos
+  `import` de `importacao.tf` fazem o Terraform adotar cada recurso pelo id. As permissões
+  (`*_iam_member`) não são importadas: elas só acrescentam um membro a um papel, e acrescentar
+  um membro que já existe não muda nada.
+- **Dados protegidos:** os buckets e os datasets têm `prevent_destroy` (o `plan` falha se for
+  apagar) e `deletion_policy = "PREVENT"` (o `apply` falha). O job do Cloud Run tem
+  `deletion_protection`. Para apagar um deles de propósito, é preciso tirar a proteção num PR antes.
+- **Permissões aditivas (`*_iam_member`):** cada recurso acrescenta um membro a um papel, sem
+  apagar os membros que o Terraform não conhece (como os papéis padrão do projeto). As versões
+  autoritativas (`*_iam_policy`, `*_iam_binding`) removeriam o que não estivesse no código.
+- **A imagem do job fica fora do Terraform** (`ignore_changes`): quem troca a imagem é o deploy,
+  a cada versão nova. O Terraform cuida do resto do job (conta, CPU, memória, variáveis).
+- **APIs com `disable_on_destroy = false`:** tirar uma API do código só para de gerenciá-la, sem
+  desligar uma API em uso.
+- **Versões fixas:** Terraform `>= 1.9` e provider `~> 8.12`, com os hashes do provider no
+  `.terraform.lock.hcl` para Linux, Windows e macOS. O CI (`terraform.yml`) usa o Terraform 1.17.3.

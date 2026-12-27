@@ -1,0 +1,41 @@
+name: Terraform
+
+# Confere o código de infra/ sem acesso ao GCP: formatação e validação (sintaxe, tipos e
+# referências entre recursos). O `terraform plan` de verdade precisa de credencial e entra no
+# passo seguinte da Fase 5, com a Workload Identity Federation.
+on:
+  pull_request:
+    paths:
+      - "infra/**"
+      - ".github/workflows/terraform.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra/**"
+      - ".github/workflows/terraform.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  terraform-validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.17.3"
+
+      - name: Formatação (terraform fmt)
+        run: terraform fmt -check -recursive -diff
+
+      # -backend=false: baixa o provider sem abrir o estado, que fica no GCP.
+      - name: Inicializar sem o estado
+        run: terraform init -backend=false -input=false
+
+      - name: Validar (terraform validate)
+        run: terraform validate

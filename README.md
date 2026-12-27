@@ -15,7 +15,7 @@ Fonte: API SGS do Banco Central → data lake no Cloud Storage → BigQuery
 | 2 | Data lake no GCS e camada bronze no BigQuery | feita |
 | 3 | dbt: staging, marts, testes e docs | feita |
 | 4 | Container, Cloud Run Job, Cloud Scheduler, dbt diário e alerta | feita |
-| 5 | Terraform e GitHub Actions | pendente |
+| 5 | Terraform e GitHub Actions | em andamento |
 | 6 | Dashboard e README de portfólio | pendente |
 
 O passo a passo detalhado está em [`docs/PLAN.md`](docs/PLAN.md).
@@ -39,6 +39,7 @@ O passo a passo detalhado está em [`docs/PLAN.md`](docs/PLAN.md).
     ├── dbt.yml               # valida o projeto dbt (dbt parse, sem GCP)
     ├── dbt-diario.yml        # dbt build diário na silver e na gold (9h30)
     ├── docker.yml            # constrói e abre a imagem da ingestão
+    ├── terraform.yml         # formatação e validação do Terraform (sem GCP)
     └── gemini-review.yml     # revisão automática por IA (consultiva)
 docs/                         # arquitetura e plano
 ingestion/
@@ -65,13 +66,22 @@ transform/                    # projeto dbt (silver e gold no BigQuery)
 ├── dbt_project.yml
 ├── profiles.yml              # perfil do BigQuery (sem segredo; usa o login do gcloud)
 └── requirements.txt          # dbt-core e dbt-bigquery
-deploy/
-└── limpeza-artifact-registry.json  # política de limpeza do repositório de imagens
+infra/                        # Terraform: todos os recursos do GCP
+├── versions.tf               # versões, provider e estado no bucket br-econ-pipeline-tfstate
+├── locals.tf                 # nomes fixos (projeto, região, repositório)
+├── apis.tf                   # APIs ligadas
+├── storage.tf                # buckets do lake e do estado
+├── bigquery.tf               # datasets bronze, silver e gold
+├── artifact_registry.tf      # repositório de imagens, com a política de limpeza
+├── contas.tf                 # contas de serviço e permissões
+├── cloud_run.tf              # job da ingestão
+├── scheduler.tf              # agendamento diário
+├── github.tf                 # Workload Identity Federation do GitHub Actions
+├── importacao.tf             # recursos criados à mão antes do Terraform
+└── .terraform.lock.hcl       # versão e hashes do provider
 CLAUDE.md                     # guia de trabalho no repositório
 pyproject.toml                # configuração do ruff, mypy e pytest
 ```
-
-A pasta `infra/` (Terraform) entra na Fase 5.
 
 ## Como rodar a ingestão
 
@@ -153,6 +163,89 @@ docker run --rm `
   ingestao
 ```
 
+## Como gerenciar a infraestrutura (Terraform)
+
+Todos os recursos do GCP estão descritos em `infra/`. O Terraform compara esse código com o que
+existe no GCP e mostra o que mudaria (`plan`); só depois de você conferir é que ele muda (`apply`).
+Para mudar a infraestrutura, mude o código e rode os dois comandos, em vez de rodar `gcloud`.
+
+Os recursos foram criados à mão antes, pelos comandos que ficavam neste README. Por isso o
+primeiro `apply` não cria nada de novo: os blocos `import` de `infra/importacao.tf` fazem o
+Terraform adotar os recursos que já existem. O bucket do lake, o do estado e os 3 datasets não
+podem ser apagados pelo Terraform (`prevent_destroy` e `deletion_policy = "PREVENT"`).
+
+**Uso do nível gratuito:** o Terraform roda na sua máquina e não custa nada. O estado fica no
+bucket `br-econ-pipeline-tfstate` (poucos KB, dentro dos 5 GB grátis do Cloud Storage em
+`us-central1`), e não no repositório, que é público.
+
+### Uma vez só: instalar e preparar (no PowerShell, um comando de cada vez)
+
+Instalar o Terraform e abrir um PowerShell novo, para o comando valer:
+
+```powershell
+winget install --id Hashicorp.Terraform -e
+```
+
+```powershell
+terraform version
+```
+
+Algumas APIs do GCP recusam o login do `gcloud auth application-default login` sem um projeto de
+cota (o projeto que conta o uso da API); este comando grava o `br-econ-pipeline` nele:
+
+```powershell
+gcloud auth application-default set-quota-project br-econ-pipeline
+```
+
+O Terraform lê as permissões do projeto pela Cloud Resource Manager API:
+
+```powershell
+gcloud services enable cloudresourcemanager.googleapis.com
+```
+
+Criar o bucket do estado, com versões (cada `apply` guarda a versão anterior do estado):
+
+```powershell
+gcloud storage buckets create gs://br-econ-pipeline-tfstate --location=us-central1 --uniform-bucket-level-access --public-access-prevention
+```
+
+```powershell
+gcloud storage buckets update gs://br-econ-pipeline-tfstate --versioning
+```
+
+### A cada mudança
+
+A partir de `infra/`:
+
+```powershell
+cd infra
+```
+
+```powershell
+terraform init
+```
+
+```powershell
+terraform plan -out=tfplan
+```
+
+Leia o resumo no fim do `plan` (`Plan: X to import, Y to add, Z to change, W to destroy`). O que
+interessa:
+
+- `to destroy` deve ser 0, e nenhum recurso pode aparecer com `must be replaced`.
+- `to import` são os recursos que o Terraform passa a gerenciar.
+- `to add` são as APIs e as permissões: ligar uma API já ligada e dar um papel que a conta já tem
+  não mudam nada no GCP.
+- `to change` são ajustes em recursos que já existem; confira cada um antes de aplicar.
+
+Se o plano estiver certo, aplique exatamente esse plano (o arquivo `tfplan` não é versionado):
+
+```powershell
+terraform apply tfplan
+```
+
+Depois do `apply`, um `terraform plan` novo deve responder `No changes`.
+
 ## Como publicar a imagem no Artifact Registry
 
 O Cloud Run Job baixa a imagem do Artifact Registry. Até a Fase 5 automatizar o deploy, o envio
@@ -160,31 +253,16 @@ O Cloud Run Job baixa a imagem do Artifact Registry. Até a Fase 5 automatizar o
 armazenamento grátis por conta de faturamento, e cada versão da imagem ocupa cerca de 63 MB
 comprimida; baixar a imagem na mesma região (`us-central1`) é grátis.
 
-Uma vez só, para preparar o repositório (no PowerShell; os comandos com `` ` `` no fim continuam na
-linha de baixo):
+O repositório `pipeline` e a política de limpeza estão em `infra/artifact_registry.tf`. A
+política mantém as 2 versões mais recentes da imagem e apaga as outras com mais de 1 dia, para o
+repositório não passar do nível gratuito; ela roda sozinha, cerca de uma vez por dia. A varredura
+de vulnerabilidades fica desligada, porque custa US$ 0,26 por imagem nova.
+
+Uma vez só, para o Docker enviar imagens ao Artifact Registry com o seu login do `gcloud`:
 
 ```powershell
-# Deve responder "Listed 0 items.": com a Container Scanning API ligada, cada imagem nova é
-# varrida automaticamente e cobrada (US$ 0,26 por varredura).
-gcloud services list --enabled --filter="name:containerscanning.googleapis.com"
-
-gcloud services enable artifactregistry.googleapis.com
-
-gcloud artifacts repositories create pipeline `
-  --repository-format=docker `
-  --location=us-central1 `
-  --description="Imagens do pipeline" `
-  --disable-vulnerability-scanning
-
-gcloud artifacts repositories set-cleanup-policies pipeline `
-  --location=us-central1 `
-  --policy=deploy/limpeza-artifact-registry.json
-
 gcloud auth configure-docker us-central1-docker.pkg.dev
 ```
-
-A política de limpeza mantém as 2 versões mais recentes da imagem e apaga as outras com mais de
-1 dia, para o repositório não passar do nível gratuito. Ela roda sozinha, cerca de uma vez por dia.
 
 A cada versão nova, montar e enviar a imagem com a tag do commit e a `latest`:
 
@@ -207,59 +285,13 @@ já publicada (seção anterior).
 
 **Uso do nível gratuito:** o Cloud Run dá 240.000 vCPU-segundos e 450.000 GiB-segundos por mês.
 Cada execução é cobrada por no mínimo 1 minuto: com 1 vCPU e 512 MiB, são 60 vCPU-s e 30 GiB-s.
-Uma execução por dia usa cerca de 1.800 vCPU-s (0,75% do limite) e 900 GiB-s (0,2%). Criar a
-conta de serviço, dar permissões e consultar a bronze não têm custo neste volume.
+Uma execução por dia usa cerca de 1.800 vCPU-s (0,75% do limite) e 900 GiB-s (0,2%). Contas de
+serviço, permissões e a consulta à bronze não têm custo neste volume.
 
-Uma vez só, para criar a conta de serviço e dar as permissões (no PowerShell):
-
-```powershell
-gcloud services enable run.googleapis.com
-
-gcloud iam service-accounts create ingestao-run `
-  --display-name="Ingestão do BCB no Cloud Run"
-
-$conta = "ingestao-run@br-econ-pipeline.iam.gserviceaccount.com"
-
-# Uma conta de serviço nova leva até 1 minuto para valer em todos os serviços do GCP: dar a
-# permissão logo em seguida pode falhar com "Service account ... does not exist".
-Start-Sleep -Seconds 60
-
-# Ler e gravar objetos só no bucket do lake.
-gcloud storage buckets add-iam-policy-binding gs://br-econ-pipeline-raw `
-  --member="serviceAccount:$conta" `
-  --role=roles/storage.objectUser
-
-# Rodar jobs do BigQuery (consulta e carga) no projeto.
-gcloud projects add-iam-policy-binding br-econ-pipeline `
-  --member="serviceAccount:$conta" `
-  --role=roles/bigquery.jobUser `
-  --condition=None
-
-# Ler e escrever tabelas só no dataset bronze.
-bq query --use_legacy_sql=false --location=us-central1 `
-  "GRANT ``roles/bigquery.dataEditor`` ON SCHEMA ``br-econ-pipeline.bronze`` TO 'serviceAccount:$conta'"
-```
-
-Rode os comandos acima um de cada vez e confira se cada um terminou sem `ERROR`. Se uma
-permissão falhar com "does not exist", espere mais um minuto e repita só aquele comando.
-
-No PowerShell, a crase dupla (` `` `) vira uma crase só dentro das aspas, que é como o BigQuery
-escreve nomes com hífen.
-
-Criar o job e rodar uma vez, esperando o fim:
+O job, a conta `ingestao-run` e as permissões dela estão em `infra/cloud_run.tf` e
+`infra/contas.tf`. Para rodar uma vez, esperando o fim:
 
 ```powershell
-gcloud run jobs create ingestao `
-  --image=us-central1-docker.pkg.dev/br-econ-pipeline/pipeline/ingestao:latest `
-  --region=us-central1 `
-  --service-account=ingestao-run@br-econ-pipeline.iam.gserviceaccount.com `
-  --set-env-vars=BUCKET_RAW=br-econ-pipeline-raw `
-  --cpu=1 `
-  --memory=512Mi `
-  --tasks=1 `
-  --max-retries=1 `
-  --task-timeout=15m
-
 gcloud run jobs execute ingestao --region=us-central1 --wait
 ```
 
@@ -284,45 +316,18 @@ gcloud run jobs update ingestao `
 
 ## Como agendar a execução diária
 
-O Cloud Scheduler `ingestao-diaria` dispara o job `ingestao` todo dia às 9h de Brasília. Configure
-só depois que o `gcloud run jobs execute ingestao --wait` da seção anterior tiver dado certo.
+O Cloud Scheduler `ingestao-diaria` dispara o job `ingestao` todo dia às 9h de Brasília.
 
 **Uso do nível gratuito:** o Cloud Scheduler dá 3 agendamentos grátis por mês por conta de
 faturamento, e este é o único (1 de 3). O preço é por agendamento existente, não por disparo; um
 agendamento pausado também conta. As execuções do job já estão contadas na seção anterior.
 
-O agendador usa uma conta de serviço própria, `agendador-ingestao`, que só pode executar o job
-`ingestao` (no PowerShell):
-
-```powershell
-gcloud services enable cloudscheduler.googleapis.com
-
-gcloud iam service-accounts create agendador-ingestao `
-  --display-name="Agendador da ingestão do BCB"
-
-$agendador = "agendador-ingestao@br-econ-pipeline.iam.gserviceaccount.com"
-
-# Como na conta da ingestão: espera a conta nova valer antes de dar a permissão.
-Start-Sleep -Seconds 60
-
-gcloud run jobs add-iam-policy-binding ingestao `
-  --region=us-central1 `
-  --member="serviceAccount:$agendador" `
-  --role=roles/run.invoker
-
-gcloud scheduler jobs create http ingestao-diaria `
-  --location=us-central1 `
-  --schedule="0 9 * * *" `
-  --time-zone="America/Sao_Paulo" `
-  --uri="https://run.googleapis.com/v2/projects/br-econ-pipeline/locations/us-central1/jobs/ingestao:run" `
-  --http-method=POST `
-  --oauth-service-account-email=$agendador
-```
+O agendamento está em `infra/scheduler.tf`. Ele usa uma conta de serviço própria,
+`agendador-ingestao`, que só pode executar o job `ingestao` (`infra/cloud_run.tf`).
 
 Para testar sem esperar as 9h, dispare o agendamento na hora e confira a execução nova do job.
-A permissão `run.invoker` pode levar alguns minutos para valer depois de dada: espere uns 5
-minutos antes do teste. Se nenhuma execução nova aparecer com `RUN BY` igual a
-`agendador-ingestao`, espere mais e repita os dois comandos.
+Se nenhuma execução nova aparecer com `RUN BY` igual a `agendador-ingestao`, espere mais e repita
+os dois comandos.
 
 ```powershell
 gcloud scheduler jobs run ingestao-diaria --location=us-central1
@@ -331,8 +336,7 @@ gcloud run jobs executions list --job=ingestao --region=us-central1 --limit=3
 ```
 
 A execução mais recente aparece no topo; a coluna `COMPLETE` vira `1 / 1` quando ela termina bem.
-Para trocar o horário: `gcloud scheduler jobs update http ingestao-diaria --location=us-central1
---schedule="0 10 * * *"`.
+Para trocar o horário, mude o `schedule` em `infra/scheduler.tf` e rode o `plan` e o `apply`.
 
 ## Como o dbt roda todo dia
 
@@ -349,52 +353,9 @@ O GitHub entra no GCP pela Workload Identity Federation: a cada execução, o Gi
 token de curta duração que só vale para este repositório no `main`, e o GCP o troca pela conta de
 serviço `dbt-github`. Não existe chave guardada em lugar nenhum.
 
-Uma vez só, para criar o acesso (no PowerShell, um comando de cada vez):
-
-```powershell
-gcloud services enable iamcredentials.googleapis.com sts.googleapis.com
-
-gcloud iam workload-identity-pools create github `
-  --location=global `
-  --display-name="GitHub Actions"
-
-# Só aceita tokens deste repositório (id 1454694093) rodando no main.
-gcloud iam workload-identity-pools providers create-oidc github-actions `
-  --location=global `
-  --workload-identity-pool=github `
-  --issuer-uri="https://token.actions.githubusercontent.com" `
-  --attribute-mapping="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id,attribute.ref=assertion.ref" `
-  --attribute-condition="assertion.repository_id=='1454694093' && assertion.ref=='refs/heads/main'"
-
-gcloud iam service-accounts create dbt-github `
-  --display-name="dbt no GitHub Actions"
-
-# Espera a conta nova valer antes de dar as permissões.
-Start-Sleep -Seconds 60
-
-$dbt = "dbt-github@br-econ-pipeline.iam.gserviceaccount.com"
-
-# O GitHub (só este repositório) pode agir como a conta dbt-github.
-gcloud iam service-accounts add-iam-policy-binding $dbt `
-  --role=roles/iam.workloadIdentityUser `
-  --member="principalSet://iam.googleapis.com/projects/635518257923/locations/global/workloadIdentityPools/github/attribute.repository_id/1454694093"
-
-# Rodar consultas no projeto.
-gcloud projects add-iam-policy-binding br-econ-pipeline `
-  --member="serviceAccount:$dbt" `
-  --role=roles/bigquery.jobUser `
-  --condition=None
-
-# Ler a bronze; ler e escrever a silver e a gold.
-bq query --use_legacy_sql=false --location=us-central1 `
-  "GRANT ``roles/bigquery.dataViewer`` ON SCHEMA ``br-econ-pipeline.bronze`` TO 'serviceAccount:$dbt'"
-
-bq query --use_legacy_sql=false --location=us-central1 `
-  "GRANT ``roles/bigquery.dataEditor`` ON SCHEMA ``br-econ-pipeline.silver`` TO 'serviceAccount:$dbt'"
-
-bq query --use_legacy_sql=false --location=us-central1 `
-  "GRANT ``roles/bigquery.dataEditor`` ON SCHEMA ``br-econ-pipeline.gold`` TO 'serviceAccount:$dbt'"
-```
+O pool `github`, o provedor `github-actions`, a conta `dbt-github` e as permissões dela estão em
+`infra/github.tf` e `infra/contas.tf`. O provedor só aceita tokens deste repositório (id
+1454694093) rodando no `main`.
 
 ### Aviso de falha
 
@@ -403,14 +364,8 @@ Antes do dbt, o workflow confere a execução mais recente do dia do job `ingest
 e o GitHub manda um e-mail de "workflow run failed" para quem fez o último commit no agendamento do
 workflow. Não há alerta do Cloud Monitoring, que passa a ser cobrado a partir de setembro de 2027.
 
-A conferência precisa ler as execuções do job (uma vez só):
-
-```powershell
-gcloud run jobs add-iam-policy-binding ingestao `
-  --region=us-central1 `
-  --member="serviceAccount:dbt-github@br-econ-pipeline.iam.gserviceaccount.com" `
-  --role=roles/run.viewer
-```
+A conferência lê as execuções do job com o papel `roles/run.viewer`, dado só no job `ingestao`
+(`infra/cloud_run.tf`).
 
 Para receber o e-mail, confira em GitHub > Settings > Notifications > System > Actions se está
 marcado "Email" e "Only notify for failed workflows".
