@@ -15,3 +15,15 @@ econ_gcp:
       job_retries: 1
       # Trava de custo: uma consulta que leria mais de 1 GB é recusada em vez de cobrada.
       maximum_bytes_billed: 1000000000
+    # dbt build dos PRs no GitHub Actions (dbt.yml): mesma configuração, em datasets do CI. A
+    # credencial vem da Workload Identity Federation (conta dbt-ci), também por ADC.
+    ci:
+      type: bigquery
+      method: oauth
+      project: br-econ-pipeline
+      location: us-central1
+      dataset: ci_silver
+      threads: 4
+      job_execution_timeout_seconds: 300
+      job_retries: 1
+      maximum_bytes_billed: 1000000000

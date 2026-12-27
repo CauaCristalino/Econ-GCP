@@ -216,7 +216,7 @@ dbt docs serve
 - **`git add` só de arquivos específicos.** Nunca `git add -A` ou `git add .`
   (a `.venv` já foi versionada por engano assim).
 - **Antes de abrir o PR,** rode as 4 checagens localmente. Se mexer em `transform/`, rode também
-  `dbt build` (o CI só roda o `dbt parse`, sem acesso ao GCP).
+  `dbt build --target ci` (o mesmo do job `dbt-build` do CI, nos datasets `ci_silver` e `ci_gold`).
 - **Todo comportamento novo vem com teste.** Rede, disco e nuvem sempre simulados nos testes.
 - **Nunca versionar dados nem segredos** (`data/`, `.env`, chaves JSON). Segredos ficam nos secrets
   do GitHub ou no Secret Manager.

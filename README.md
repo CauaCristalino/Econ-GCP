@@ -36,7 +36,7 @@ O passo a passo detalhado está em [`docs/PLAN.md`](docs/PLAN.md).
 └── workflows/
     ├── ci.yml                # lint, formatação, tipos e testes em todo PR
     ├── commits.yml           # mensagens no padrão Conventional Commits
-    ├── dbt.yml               # valida o projeto dbt (dbt parse, sem GCP)
+    ├── dbt.yml               # dbt parse em todo PR e dbt build nos datasets do CI
     ├── dbt-diario.yml        # dbt build diário na silver e na gold (9h30)
     ├── deploy.yml            # envia a imagem da ingestão e atualiza o job no merge
     ├── docker.yml            # constrói e abre a imagem da ingestão
@@ -79,6 +79,7 @@ infra/                        # Terraform: todos os recursos do GCP
 ├── scheduler.tf              # agendamento diário
 ├── github.tf                 # Workload Identity Federation e contas do Terraform no CI
 ├── deploy.tf                 # conta do deploy da imagem
+├── dbt_ci.tf                 # datasets e conta do dbt build nos PRs
 ├── importacao.tf             # recursos criados à mão antes do Terraform
 └── .terraform.lock.hcl       # versão e hashes do provider
 CLAUDE.md                     # guia de trabalho no repositório
@@ -451,6 +452,11 @@ dbt docs serve
 
 O `dbt docs serve` abre a página em `http://localhost:8080`; `Ctrl+C` encerra. O `dbt build` também
 grava as descrições nas tabelas e colunas do BigQuery, que aparecem no console e no Looker Studio.
+
+Nos PRs, o job `dbt-build` do workflow `dbt.yml` roda `dbt build --target ci`: os mesmos modelos e
+testes, mas nos datasets `ci_silver` e `ci_gold`, para um PR nunca mexer na silver e na gold de
+produção. As tabelas desses datasets somem sozinhas 2 dias depois de criadas. Para rodar igual na
+sua máquina (a partir de `transform/`): `dbt build --target ci`.
 
 ## Como contribuir
 
