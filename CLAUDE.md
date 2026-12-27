@@ -6,8 +6,8 @@ antes de começar uma tarefa.
 ## O projeto
 
 Pipeline batch diário de indicadores econômicos do BCB (API SGS) no Google Cloud,
-só no nível gratuito (Always Free). Hoje existem a ingestão em Python (`ingestion/`) e o projeto dbt (`transform/`, ainda sem
-modelos); Terraform, Cloud Run e o dashboard ainda não existem.
+só no nível gratuito (Always Free). Hoje existem a ingestão em Python (`ingestion/`) e o projeto dbt (`transform/`, com a fonte
+bronze e ainda sem modelos); Terraform, Cloud Run e o dashboard ainda não existem.
 
 ## Comandos
 
@@ -87,6 +87,16 @@ primeiro na pasta atual). A autenticação é a do `gcloud auth application-defa
 ```bash
 cd transform
 dbt debug
+```
+
+Frescor e testes da fonte bronze (`models/staging/sources.yml`):
+
+```bash
+dbt source freshness
+```
+
+```bash
+dbt test --select "source:bronze"
 ```
 
 ## Regras de trabalho

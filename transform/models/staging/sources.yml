@@ -1,0 +1,39 @@
+version: 2
+
+sources:
+  - name: bronze
+    description: >
+      Dado bruto da API SGS do Banco Central, carregado pela ingestão (`ingestion/src/load_bq.py`).
+      `data` e `valor` ficam como texto; a tipagem e a deduplicação são feitas no staging.
+    # O projeto vem do target (br-econ-pipeline); só o dataset precisa ser informado.
+    schema: bronze
+    tables:
+      - name: bcb_series_raw
+        description: >
+          Uma partição por dia de ingestão (`_PARTITIONTIME`), substituída inteira a cada
+          execução. A mesma série e data pode aparecer em várias partições.
+        config:
+          # A pseudocoluna da partição marca o dia da carga. Ler só ela não cobra bytes.
+          loaded_at_field: _PARTITIONTIME
+          # A ingestão é diária e a partição marca a meia-noite UTC do dia da carga: um dia
+          # sem execução já deixa o dado com mais de 48h, e quatro dias viram erro.
+          freshness:
+            warn_after: {count: 48, period: hour}
+            error_after: {count: 96, period: hour}
+        columns:
+          - name: codigo_serie
+            description: Código da série no SGS (ver `ingestion/src/config.py`).
+            data_tests:
+              - not_null
+              - accepted_values:
+                  arguments:
+                    values: [432, 433, 1, 189]
+                    quote: false
+          - name: data
+            description: Data do dado, como a API devolve (`dd/MM/aaaa`).
+            data_tests:
+              - not_null
+          - name: valor
+            description: Valor do dado, como texto, como a API devolve.
+            data_tests:
+              - not_null
