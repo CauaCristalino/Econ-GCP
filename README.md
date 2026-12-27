@@ -15,7 +15,7 @@ Fonte: API SGS do Banco Central → data lake no Cloud Storage → BigQuery
 | 2 | Data lake no GCS e camada bronze no BigQuery | feita |
 | 3 | dbt: staging, marts, testes e docs | feita |
 | 4 | Container, Cloud Run Job, Cloud Scheduler, dbt diário e alerta | feita |
-| 5 | Terraform e GitHub Actions | em andamento |
+| 5 | Terraform e GitHub Actions | feita |
 | 6 | Dashboard e README de portfólio | pendente |
 
 O passo a passo detalhado está em [`docs/PLAN.md`](docs/PLAN.md).
