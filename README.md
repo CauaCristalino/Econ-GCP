@@ -246,6 +246,23 @@ terraform apply tfplan
 
 Depois do `apply`, um `terraform plan` novo deve responder `No changes`.
 
+### No GitHub Actions
+
+O workflow `terraform.yml` faz o mesmo sozinho:
+
+- **Em todo PR que mexe em `infra/`:** `fmt`, `validate` e o `terraform plan` contra o GCP. O
+  resumo do plano aparece na página da execução (aba **Summary**), com um aviso para cada recurso
+  que seria apagado ou recriado. Confira o plano antes do merge, como no `plan` local.
+- **Depois do merge no `main`:** o `terraform apply` do mesmo código. Para aplicar de novo à mão:
+  **Actions > Terraform > Run workflow**.
+
+O plan dos PRs usa a conta `terraform-plan`, que só lê: o plan executa o código do PR, que ainda
+não foi revisado. O apply usa a conta `terraform-apply`, que administra os serviços de `infra/` e
+só aceita tokens do `main`.
+
+Uma mudança que altera as próprias contas do CI ou a Workload Identity Federation precisa de um
+`apply` local antes do merge, porque o CI depende delas para rodar.
+
 ## Como publicar a imagem no Artifact Registry
 
 O Cloud Run Job baixa a imagem do Artifact Registry. Até a Fase 5 automatizar o deploy, o envio
@@ -355,7 +372,7 @@ serviço `dbt-github`. Não existe chave guardada em lugar nenhum.
 
 O pool `github`, o provedor `github-actions`, a conta `dbt-github` e as permissões dela estão em
 `infra/github.tf` e `infra/contas.tf`. O provedor só aceita tokens deste repositório (id
-1454694093) rodando no `main`.
+1454694093), e a conta `dbt-github` só aceita os que vêm do `main`.
 
 ### Aviso de falha
 

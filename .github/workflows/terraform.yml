@@ -1,8 +1,11 @@
 name: Terraform
 
-# Confere o código de infra/ sem acesso ao GCP: formatação e validação (sintaxe, tipos e
-# referências entre recursos). O `terraform plan` de verdade precisa de credencial e entra no
-# passo seguinte da Fase 5, com a Workload Identity Federation.
+# Em todo PR que mexe em infra/: formatação, validação e o terraform plan contra o GCP, com o
+# resultado no resumo da execução. Depois do merge no main: o terraform apply.
+#
+# O acesso ao GCP é pela Workload Identity Federation, sem chave guardada. Cada job usa uma conta:
+# o plan dos PRs usa terraform-plan, que só lê; o apply usa terraform-apply, que só aceita tokens
+# do main (infra/github.tf).
 on:
   pull_request:
     paths:
@@ -13,9 +16,15 @@ on:
     paths:
       - "infra/**"
       - ".github/workflows/terraform.yml"
+  # Para aplicar de novo à mão, por exemplo depois de um apply que falhou no meio.
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
 
 jobs:
   terraform-validate:
@@ -35,7 +44,112 @@ jobs:
 
       # -backend=false: baixa o provider sem abrir o estado, que fica no GCP.
       - name: Inicializar sem o estado
-        run: terraform init -backend=false -input=false
+        run: terraform init -backend=false
 
       - name: Validar (terraform validate)
         run: terraform validate
+
+  terraform-plan:
+    if: github.event_name == 'pull_request'
+    needs: terraform-validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # o token OIDC que o GCP troca pela conta terraform-plan
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v5
+
+      # Não são segredos: sem um token deste repositório, eles não dão acesso a nada.
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/635518257923/locations/global/workloadIdentityPools/github/providers/github-actions
+          service_account: terraform-plan@br-econ-pipeline.iam.gserviceaccount.com
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.17.3"
+          terraform_wrapper: false
+
+      - name: Inicializar com o estado
+        run: terraform init
+
+      # -lock=false: travar o estado é uma escrita, e a conta do PR só lê. Um plan não muda nada.
+      # -detailed-exitcode: 0 sem mudanças, 2 com mudanças, 1 com erro.
+      - name: Planejar (terraform plan)
+        id: plan
+        run: |
+          set +e
+          terraform plan -lock=false -no-color -detailed-exitcode -out=tfplan > plan.txt 2>&1
+          codigo=$?
+          cat plan.txt
+          if [ "$codigo" -eq 1 ]; then exit 1; fi
+          exit 0
+
+      - name: Publicar o plano no resumo da execução
+        if: always() && steps.plan.outcome != 'skipped'
+        run: |
+          {
+            echo "## terraform plan"
+            echo
+            echo '```'
+            grep -E "^(Plan:|No changes|Error)" plan.txt || true
+            echo '```'
+            echo
+            echo "<details><summary>Plano completo</summary>"
+            echo
+            echo '```'
+            cat plan.txt
+            echo '```'
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Avisa, no topo da execução, quando o plano apaga ou recria algum recurso. Não reprova o
+      # PR (tirar uma permissão também é um delete); quem barra a perda de dados é o
+      # prevent_destroy dos buckets e dos datasets, que faz o próprio plan falhar.
+      - name: Avisar sobre recursos apagados ou recriados
+        run: |
+          terraform show -json tfplan > plano.json
+          jq -r '.resource_changes[]? | select(.change.actions | index("delete")) | .address' plano.json \
+            | while read -r endereco; do
+                echo "::warning::o plano apaga ou recria $endereco"
+              done
+
+  terraform-apply:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: terraform-validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # o token OIDC que o GCP troca pela conta terraform-apply
+    # Dois applies ao mesmo tempo disputariam o estado; o segundo espera o primeiro.
+    concurrency:
+      group: terraform-apply
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/635518257923/locations/global/workloadIdentityPools/github/providers/github-actions
+          service_account: terraform-apply@br-econ-pipeline.iam.gserviceaccount.com
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.17.3"
+          terraform_wrapper: false
+
+      - name: Inicializar com o estado
+        run: terraform init
+
+      - name: Planejar (terraform plan)
+        run: terraform plan -no-color -out=tfplan
+
+      # Aplica exatamente o plano acima: nada que tenha mudado no meio entra sem aparecer nele.
+      - name: Aplicar (terraform apply)
+        run: terraform apply -no-color tfplan

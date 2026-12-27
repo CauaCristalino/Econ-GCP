@@ -148,7 +148,10 @@ terraform plan -out=tfplan
 terraform apply tfplan
 ```
 
-Sem credenciais (como no CI): `terraform init -backend=false` e `terraform validate`.
+Sem credenciais: `terraform init -backend=false` e `terraform validate`. No GitHub Actions
+(`terraform.yml`), todo PR que mexe em `infra/` roda o `plan` (conta `terraform-plan`, só leitura) e
+o merge no `main` roda o `apply` (conta `terraform-apply`). Mudança nas contas do CI ou na Workload
+Identity Federation precisa de um `apply` local antes do merge.
 
 ### Rodar o dbt
 

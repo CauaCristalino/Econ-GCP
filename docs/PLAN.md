@@ -76,14 +76,16 @@ Itens marcados como *a definir* ainda dependem de uma decisão.
 1. ✅ `infra/` com o provider `hashicorp/google` 8.12 e o estado no bucket
    `br-econ-pipeline-tfstate` (versionado, criado à mão porque o Terraform precisa dele para
    começar). Workflow `terraform.yml` com `fmt` e `validate` em todo PR que mexe em `infra/`.
-2. 🔄 Todos os recursos criados à mão declarados e importados com blocos `import`: buckets,
+2. ✅ Todos os recursos criados à mão declarados e importados com blocos `import`: buckets,
    datasets, Artifact Registry (com a política de limpeza, que sai de `deploy/`), contas de serviço
    e permissões, Cloud Run Job, Cloud Scheduler e a Workload Identity Federation. Os buckets e os
    datasets não podem ser apagados pelo Terraform. Verificação: o `terraform plan` não mostra
    nada a destruir nem a recriar, e depois do `apply` responde `No changes`.
-3. ⬜ Workflow de deploy no GitHub Actions com Workload Identity Federation: `terraform plan` em PR
-   (conta só de leitura) e `apply` no merge (outra conta), com o provedor aceitando tokens de PR
-   e cada conta presa ao tipo de evento.
+3. 🔄 `terraform plan` em PR (conta `terraform-plan`, só leitura) e `apply` no merge (conta
+   `terraform-apply`) pelo `terraform.yml`, com a Workload Identity Federation. O provedor passa a
+   aceitar tokens de PR, e cada conta fica presa a uma origem (o `main` ou um PR) pelo atributo
+   `attribute.origem`, calculado do evento e do `ref` do token. Verificação: o `terraform-plan` deste PR roda verde, e o `terraform-apply` do merge
+   termina com `No changes` ou `Apply complete`.
 4. ⬜ Deploy automático da imagem no merge: build, envio ao Artifact Registry e
    `gcloud run jobs update` com a tag do commit, por uma conta que só faz isso.
 5. ⬜ `dbt build` no CI com a Workload Identity Federation, em datasets de CI separados para o PR
