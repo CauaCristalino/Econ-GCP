@@ -4,32 +4,31 @@
 [![dbt diário](https://github.com/CauaCristalino/Econ-GCP/actions/workflows/dbt-diario.yml/badge.svg)](https://github.com/CauaCristalino/Econ-GCP/actions/workflows/dbt-diario.yml)
 
 O Banco Central publica juros, inflação e dólar em séries separadas, com frequências diferentes.
-Este projeto coleta, confere e junta esses dados todo dia, sozinho, e mostra num dashboard se o
-juro está ganhando da inflação. Serve a quem acompanha crédito, investimentos, preços ou contratos,
-sem baixar e cruzar planilhas à mão.
+Este projeto junta tudo e mostra se o juro está ganhando da inflação.
+
+Pipeline de dados batch que coleta todo dia a **Selic, o IPCA, o dólar e o IGP-M** na API do Banco
+Central, guarda o bruto num data lake, modela as camadas bronze, silver e gold no BigQuery com dbt
+e publica um dashboard. Tudo roda sozinho no Google Cloud, é criado por Terraform e entra em
+produção por GitHub Actions, **com custo zero**: só o nível gratuito permanente (Always Free).
+
+## Dashboard
+
+O dashboard no Data Studio (antigo Looker Studio) lê a camada gold e responde a quatro perguntas:
+como estão os indicadores hoje, se o Banco Central sobe os juros quando a inflação sobe, quando o
+juro ficou abaixo da inflação e por que o IGP-M, o índice dos aluguéis, disparou em 2020 e 2021.
 
 **[Abrir o dashboard](https://datastudio.google.com/reporting/fded39f9-1ff8-49a7-9db1-ba31c411dc3b)**
 
 ![Dashboard com os indicadores atuais e as séries de juros, inflação e dólar desde 2000](docs/img/dashboard.png)
 
-## O que os dados mostram
+Como ele foi montado: [`docs/DASHBOARD.md`](docs/DASHBOARD.md).
+
+### O que os dados mostram
 
 - **Juro abaixo da inflação:** o juro real ficou negativo entre 2020 e 2021, quando a Selic chegou
   a 2% e a inflação subiu. Nesse período, a inflação corroía o rendimento da renda fixa.
 - **IGP-M x IPCA:** em 2020 e 2021, o IGP-M em 12 meses passou de 35%, enquanto o IPCA ficou na
-  casa dos 10%. O IGP-M pesa mais os preços no atacado, que andam com o dólar e as commodities, e
-  ainda reajusta muitos aluguéis.
-
-O dashboard lê a camada gold e mostra os valores atuais de cada indicador. Como ele foi montado:
-[`docs/DASHBOARD.md`](docs/DASHBOARD.md).
-
-## Como funciona
-
-Todo dia, um job em Python no Google Cloud coleta as séries na API do Banco Central e guarda o dado
-original; o dbt trata e testa as camadas bronze, silver e gold no BigQuery, e o Data Studio mostra
-o resultado. Se a coleta ou um teste falha, chega um e-mail. Tudo é criado por Terraform, entra em
-produção por GitHub Actions e roda **com custo zero**, só no nível gratuito permanente (Always
-Free).
+  casa dos 10%. O IGP-M pesa mais os preços no atacado, que andam com o dólar e as commodities.
 
 ## Arquitetura
 
@@ -179,6 +178,19 @@ Os comandos completos, para o Docker, o Cloud Run, o dbt e o Terraform, estão e
 | [`docs/DASHBOARD.md`](docs/DASHBOARD.md) | como o dashboard foi montado no Data Studio |
 | [`docs/PLAN.md`](docs/PLAN.md) | fases concluídas, próximos passos e débitos técnicos |
 | [`CLAUDE.md`](CLAUDE.md) | comandos, regras de trabalho e estilo de código |
+
+## Estrutura
+
+Aqui estão só as pastas principais. A estrutura completa, arquivo por arquivo, está em
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#8-estrutura-de-pastas).
+
+```text
+.github/      # workflows do GitHub Actions: CI, dbt diário, Terraform e deploy
+docs/         # arquitetura, operação, dashboard e plano das fases
+ingestion/    # ingestão em Python (coleta na API do BCB), testes e Dockerfile do Cloud Run Job
+transform/    # projeto dbt: silver (staging) e gold (marts), com testes
+infra/        # Terraform com todos os recursos do GCP
+```
 
 ## Como contribuir
 
