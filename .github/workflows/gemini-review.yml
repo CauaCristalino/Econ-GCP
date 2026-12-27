@@ -34,7 +34,7 @@ jobs:
       PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
     steps:
       # Sem "ref": no gatilho por comentário o script vem sempre do main, nunca do branch do PR.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
 
