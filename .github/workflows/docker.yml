@@ -22,7 +22,7 @@ jobs:
   imagem:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       # Um JSON inválido só apareceria no gcloud, na hora de aplicar a política.
       - name: Validar a política de limpeza do Artifact Registry
