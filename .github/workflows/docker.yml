@@ -1,0 +1,40 @@
+name: Docker
+
+# Confere que a imagem da ingestão continua construindo e abrindo. Não envia a imagem a lugar
+# nenhum: o envio ao Artifact Registry é um passo separado da Fase 4.
+on:
+  pull_request:
+    paths:
+      - "ingestion/**"
+      - ".github/workflows/docker.yml"
+  push:
+    branches: [main]
+    paths:
+      - "ingestion/**"
+      - ".github/workflows/docker.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  imagem:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Construir a imagem
+        run: docker build -t ingestao ingestion
+
+      # --help prova que o Python, as dependências e o pacote src carregam dentro da imagem.
+      - name: Abrir a ingestão (--help)
+        run: docker run --rm ingestao --help
+
+      - name: Conferir usuário sem root e fuso de Brasília
+        run: |
+          docker run --rm --entrypoint python ingestao -c "
+          import datetime, os
+          assert os.getuid() != 0, 'a imagem roda como root'
+          fuso = datetime.datetime.now().astimezone().strftime('%z')
+          assert fuso == '-0300', f'fuso inesperado: {fuso}'
+          print('ok: uid', os.getuid(), 'fuso', fuso)
+          "

@@ -14,7 +14,7 @@ Fonte: API SGS do Banco Central → data lake no Cloud Storage → BigQuery
 | 1 | Ingestão local em Python (incremental, retry, testada) | feita |
 | 2 | Data lake no GCS e camada bronze no BigQuery | feita |
 | 3 | dbt: staging, marts, testes e docs | feita |
-| 4 | Container, Cloud Run Job e Cloud Scheduler | pendente |
+| 4 | Container, Cloud Run Job e Cloud Scheduler | em andamento |
 | 5 | Terraform e GitHub Actions | pendente |
 | 6 | Dashboard e README de portfólio | pendente |
 
@@ -37,6 +37,7 @@ O passo a passo detalhado está em [`docs/PLAN.md`](docs/PLAN.md).
     ├── ci.yml                # lint, formatação, tipos e testes em todo PR
     ├── commits.yml           # mensagens no padrão Conventional Commits
     ├── dbt.yml               # valida o projeto dbt (dbt parse, sem GCP)
+    ├── docker.yml            # constrói e abre a imagem da ingestão
     └── gemini-review.yml     # revisão automática por IA (consultiva)
 docs/                         # arquitetura e plano
 ingestion/
@@ -49,6 +50,8 @@ ingestion/
 │   ├── logging_config.py     # logs estruturados em JSON
 │   └── main.py               # ponto de entrada
 ├── tests/
+├── Dockerfile                # imagem do Cloud Run Job (só requirements.txt e src/)
+├── .dockerignore
 ├── requirements.txt
 └── requirements-dev.txt
 transform/                    # projeto dbt (silver e gold no BigQuery)
@@ -118,6 +121,33 @@ python -m src.main --bucket br-econ-pipeline-raw
 O objeto vai para `gs://<bucket>/bcb/serie=<codigo>/ingestion_date=AAAA-MM-DD/dados.json`, em NDJSON.
 Depois dos uploads, os arquivos do dia são carregados na tabela `bronze.bcb_series_raw`.
 Sem bucket, a ingestão grava só no disco local e não precisa de credenciais.
+
+## Como rodar a ingestão no Docker
+
+É a mesma imagem que vai rodar no Cloud Run Job. Requer o Docker (no Windows, o Docker
+Desktop). A partir da raiz:
+
+```bash
+docker build -t ingestao ingestion
+docker run --rm ingestao
+```
+
+Sem bucket, o bruto vai para `/tmp/data/raw` dentro do container e some quando ele termina; serve
+para conferir que a imagem roda. A imagem usa o fuso de Brasília (`TZ=America/Sao_Paulo`), para a
+`ingestion_date` ser a data do Brasil mesmo num servidor em UTC.
+
+Para gravar no bucket e na bronze de dentro do container, monte as credenciais do
+`gcloud auth application-default login` e informe o projeto, porque o container não tem o `gcloud`
+para descobri-lo. No PowerShell:
+
+```powershell
+docker run --rm `
+  -v "$env:APPDATA\gcloud\application_default_credentials.json:/tmp/adc.json:ro" `
+  -e GOOGLE_APPLICATION_CREDENTIALS=/tmp/adc.json `
+  -e GOOGLE_CLOUD_PROJECT=br-econ-pipeline `
+  -e BUCKET_RAW=br-econ-pipeline-raw `
+  ingestao
+```
 
 ## Como rodar o dbt
 

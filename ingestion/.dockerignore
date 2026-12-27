@@ -1,0 +1,5 @@
+# Só requirements.txt e src/ entram na imagem; o resto não precisa ir para o build.
+*
+!requirements.txt
+!src/
+**/__pycache__
