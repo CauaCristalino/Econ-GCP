@@ -43,7 +43,7 @@ Itens marcados como *a definir* ainda dependem de uma decisão.
    por série e data. Testes: `not_null`, `unique` na combinação série + data.
 4. ✅ Marts (gold): `mart_indicadores_mensais`, com Selic, IPCA e IGP-M no mês e em 12 meses,
    juro real ex-post e dólar médio e de fim de mês.
-5. ⬜ Gerar a documentação (`dbt docs generate`).
+5. ✅ Gerar a documentação (`dbt docs generate`), com as descrições gravadas no BigQuery.
 6. ⬜ Rodar `dbt build` no CI (acesso do CI ao GCP *a definir*).
 
 ## Fase 4: Execução diária na nuvem ⬜
