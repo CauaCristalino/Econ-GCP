@@ -318,10 +318,14 @@ gcloud scheduler jobs create http ingestao-diaria `
   --oauth-service-account-email=$agendador
 ```
 
-Para testar sem esperar as 9h, dispare o agendamento na hora e confira a execução nova do job:
+Para testar sem esperar as 9h, dispare o agendamento na hora e confira a execução nova do job.
+A permissão `run.invoker` pode levar alguns minutos para valer depois de dada: espere uns 5
+minutos antes do teste. Se nenhuma execução nova aparecer com `RUN BY` igual a
+`agendador-ingestao`, espere mais e repita os dois comandos.
 
 ```powershell
 gcloud scheduler jobs run ingestao-diaria --location=us-central1
+Start-Sleep -Seconds 120
 gcloud run jobs executions list --job=ingestao --region=us-central1 --limit=3
 ```
 
