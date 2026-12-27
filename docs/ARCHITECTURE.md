@@ -59,6 +59,35 @@ pelo Cloud Scheduler.
   (sem o manifesto de atestado que o Docker Desktop cria por padrão).
 - Criado pela linha de comando, ainda fora do Terraform (Fase 5).
 
+### Cloud Run Job
+
+- Job `ingestao` em `us-central1`, com a imagem `latest` do Artifact Registry. O Cloud Run guarda
+  o digest que a tag indicava na criação ou no último `jobs update`; publicar a imagem sozinho
+  não muda o que o job roda. Como a limpeza guarda só as 2 versões mais recentes, o job deve
+  ser atualizado a cada envio, senão a versão que ele usa acaba apagada.
+- 1 tarefa, 1 vCPU e 512 MiB. A ingestão usa pouca memória, e o bruto em `/tmp` (que no Cloud Run
+  é memória) tem poucos MB. Cada execução é cobrada por no mínimo 1 minuto; uma por dia usa menos
+  de 1% do nível gratuito do Cloud Run.
+- `--max-retries=1`: uma execução que sai com código 1 roda mais uma vez. Pode repetir sem risco,
+  porque a ingestão é idempotente no dia (mesmos objetos, mesma partição).
+- `--task-timeout=15m`: a carga incremental leva segundos e a histórica, menos de 1 minuto.
+- Só a variável `BUCKET_RAW`. O projeto vem do servidor de metadados do Cloud Run, sem
+  `GOOGLE_CLOUD_PROJECT`.
+- Os logs JSON da saída padrão vão para o Cloud Logging, que lê `severity` e `message`.
+
+### Conta de serviço `ingestao-run`
+
+Privilégio mínimo: cada permissão vale só onde a ingestão precisa.
+
+| Papel | Onde | Para quê |
+| --- | --- | --- |
+| `roles/storage.objectUser` | bucket `br-econ-pipeline-raw` | gravar e sobrescrever o bruto; a carga do BigQuery lê os arquivos com a mesma conta |
+| `roles/bigquery.jobUser` | projeto `br-econ-pipeline` | rodar a consulta da última data e o job de carga |
+| `roles/bigquery.dataEditor` | dataset `bronze` | criar a tabela, ler a última data e substituir a partição do dia |
+
+O papel do dataset é dado por SQL (`GRANT ... ON SCHEMA`), porque o `bq add-iam-policy-binding`
+só trata tabelas. A conta não tem acesso a `silver` nem `gold`: o dbt roda com outra credencial.
+
 ## 2. Stack
 
 | Uso | Tecnologia |

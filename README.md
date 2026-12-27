@@ -197,6 +197,81 @@ gcloud artifacts docker images list us-central1-docker.pkg.dev/br-econ-pipeline/
 `--platform linux/amd64` é a arquitetura do Cloud Run, e `--provenance=false` evita que o Docker
 Desktop envie um manifesto de atestado junto, que contaria como versão extra no repositório.
 
+## Como rodar a ingestão no Cloud Run
+
+O Cloud Run Job `ingestao` roda a imagem `latest` do Artifact Registry com uma conta de serviço
+própria, `ingestao-run`, que só pode mexer no bucket do lake e no dataset `bronze`. Requer a imagem
+já publicada (seção anterior).
+
+**Uso do nível gratuito:** o Cloud Run dá 240.000 vCPU-segundos e 450.000 GiB-segundos por mês.
+Cada execução é cobrada por no mínimo 1 minuto: com 1 vCPU e 512 MiB, são 60 vCPU-s e 30 GiB-s.
+Uma execução por dia usa cerca de 1.800 vCPU-s (0,75% do limite) e 900 GiB-s (0,2%). Criar a
+conta de serviço, dar permissões e consultar a bronze não têm custo neste volume.
+
+Uma vez só, para criar a conta de serviço e dar as permissões (no PowerShell):
+
+```powershell
+gcloud services enable run.googleapis.com
+
+gcloud iam service-accounts create ingestao-run `
+  --display-name="Ingestão do BCB no Cloud Run"
+
+$conta = "ingestao-run@br-econ-pipeline.iam.gserviceaccount.com"
+
+# Ler e gravar objetos só no bucket do lake.
+gcloud storage buckets add-iam-policy-binding gs://br-econ-pipeline-raw `
+  --member="serviceAccount:$conta" `
+  --role=roles/storage.objectUser
+
+# Rodar jobs do BigQuery (consulta e carga) no projeto.
+gcloud projects add-iam-policy-binding br-econ-pipeline `
+  --member="serviceAccount:$conta" `
+  --role=roles/bigquery.jobUser `
+  --condition=None
+
+# Ler e escrever tabelas só no dataset bronze.
+bq query --use_legacy_sql=false --location=us-central1 `
+  "GRANT ``roles/bigquery.dataEditor`` ON SCHEMA ``br-econ-pipeline.bronze`` TO 'serviceAccount:$conta'"
+```
+
+No PowerShell, a crase dupla (` `` `) vira uma crase só dentro das aspas, que é como o BigQuery
+escreve nomes com hífen.
+
+Criar o job e rodar uma vez, esperando o fim:
+
+```powershell
+gcloud run jobs create ingestao `
+  --image=us-central1-docker.pkg.dev/br-econ-pipeline/pipeline/ingestao:latest `
+  --region=us-central1 `
+  --service-account=ingestao-run@br-econ-pipeline.iam.gserviceaccount.com `
+  --set-env-vars=BUCKET_RAW=br-econ-pipeline-raw `
+  --cpu=1 `
+  --memory=512Mi `
+  --tasks=1 `
+  --max-retries=1 `
+  --task-timeout=15m
+
+gcloud run jobs execute ingestao --region=us-central1 --wait
+```
+
+O `execute --wait` termina com `Execution [ingestao-xxxxx] has successfully completed.` Os logs
+ficam no console (Cloud Run > Jobs > ingestao > Logs) ou em:
+
+```powershell
+gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=ingestao" `
+  --limit=20 --format="value(jsonPayload.message)"
+```
+
+Depois de publicar uma imagem nova, o job precisa ser apontado para ela de novo, porque ele guarda
+a imagem que a tag `latest` indicava quando foi criado. Faça isso a cada envio: a limpeza do
+Artifact Registry guarda só as 2 versões mais recentes e acabaria apagando a que o job usa:
+
+```powershell
+gcloud run jobs update ingestao `
+  --region=us-central1 `
+  --image=us-central1-docker.pkg.dev/br-econ-pipeline/pipeline/ingestao:latest
+```
+
 ## Como rodar o dbt
 
 Com o mesmo ambiente virtual ativo, instale o dbt (a partir da raiz):
