@@ -22,6 +22,10 @@ BACKOFF_BASE_SEGUNDOS = 2.0  # esperas de 2s, 4s, 8s entre as tentativas
 # a ingestão grava só no disco local.
 VARIAVEL_BUCKET = "BUCKET_RAW"
 
+# Tabela da camada bronze no BigQuery ("dataset.tabela"; o projeto vem das credenciais).
+# Só é carregada quando há bucket, porque a carga lê os arquivos do data lake.
+TABELA_BRONZE = "bronze.bcb_series_raw"
+
 
 @dataclass(frozen=True)
 class Serie:
