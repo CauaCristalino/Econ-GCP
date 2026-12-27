@@ -1,13 +1,17 @@
 import json
 from datetime import date
 from pathlib import Path
+from unittest.mock import MagicMock
 
+import pytest
 import responses
+from google.api_core.exceptions import ServiceUnavailable
 
 from src import config
 from src.config import Serie
+from src.load_gcs import CONTENT_TYPE_NDJSON, DestinoGcs, caminho_objeto
 from src.local_store import caminho_particao, salvar_bruto, ultima_data_carregada
-from src.main import executar
+from src.main import executar, ler_argumentos
 
 IPCA = Serie(codigo=433, nome="ipca_mensal", periodicidade="mensal")
 IGPM = Serie(codigo=189, nome="igpm_mensal", periodicidade="mensal")
@@ -60,3 +64,70 @@ def test_executar_falha_em_uma_serie_nao_impede_as_outras(tmp_path: Path) -> Non
 
     assert not caminho_particao(tmp_path, 433, hoje).exists()
     assert caminho_particao(tmp_path, 189, hoje).exists()
+
+
+@responses.activate
+def test_executar_envia_ao_gcs_so_as_series_com_registros(tmp_path: Path) -> None:
+    salvar_bruto(tmp_path, 433, date(2024, 6, 14), [{"data": "01/05/2024", "valor": "0.46"}])
+    salvar_bruto(tmp_path, 189, date(2024, 6, 14), [{"data": "01/05/2024", "valor": "0.89"}])
+    responses.get(URL_433, json=[{"data": "01/06/2024", "valor": "0.21"}])
+    responses.get(URL_189, status=404)
+    cliente = MagicMock()
+    hoje = date(2024, 6, 15)
+
+    falhas = executar(tmp_path, hoje, series=(IPCA, IGPM), gcs=DestinoGcs(cliente, "meu-bucket"))
+
+    assert falhas == 0
+    cliente.bucket.assert_called_once_with("meu-bucket")
+    cliente.bucket.return_value.blob.assert_called_once_with(caminho_objeto(433, hoje))
+    cliente.bucket.return_value.blob.return_value.upload_from_string.assert_called_once_with(
+        '{"codigo_serie": 433, "data": "01/06/2024", "valor": "0.21"}\n',
+        content_type=CONTENT_TYPE_NDJSON,
+    )
+    assert caminho_particao(tmp_path, 433, hoje).exists()
+    assert not caminho_particao(tmp_path, 189, hoje).exists()
+
+
+@responses.activate
+def test_executar_falha_no_upload_conta_como_falha_e_nao_grava_local(tmp_path: Path) -> None:
+    salvar_bruto(tmp_path, 433, date(2024, 6, 14), [{"data": "01/05/2024", "valor": "0.46"}])
+    salvar_bruto(tmp_path, 189, date(2024, 6, 14), [{"data": "01/05/2024", "valor": "0.89"}])
+    responses.get(URL_433, json=[{"data": "01/06/2024", "valor": "0.21"}])
+    responses.get(URL_189, json=[{"data": "01/06/2024", "valor": "0.81"}])
+    cliente = MagicMock()
+    upload = cliente.bucket.return_value.blob.return_value.upload_from_string
+    upload.side_effect = [ServiceUnavailable("fora do ar"), None]
+    hoje = date(2024, 6, 15)
+
+    falhas = executar(tmp_path, hoje, series=(IPCA, IGPM), gcs=DestinoGcs(cliente, "meu-bucket"))
+
+    assert falhas == 1
+    assert upload.call_count == 2
+    # Sem o arquivo local, a próxima execução pede o mesmo período de novo.
+    assert not caminho_particao(tmp_path, 433, hoje).exists()
+    assert ultima_data_carregada(tmp_path, 433, antes_de=date(2024, 6, 16)) == date(2024, 5, 1)
+    assert caminho_particao(tmp_path, 189, hoje).exists()
+
+
+def test_ler_argumentos_sem_bucket_grava_so_local(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(config.VARIAVEL_BUCKET, raising=False)
+    assert ler_argumentos([]).bucket is None
+
+
+def test_ler_argumentos_usa_o_bucket_da_variavel_de_ambiente(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(config.VARIAVEL_BUCKET, "bucket-da-variavel")
+    assert ler_argumentos([]).bucket == "bucket-da-variavel"
+
+
+def test_ler_argumentos_opcao_bucket_tem_prioridade_sobre_a_variavel(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(config.VARIAVEL_BUCKET, "bucket-da-variavel")
+    assert ler_argumentos(["--bucket", "bucket-da-opcao"]).bucket == "bucket-da-opcao"
+
+
+def test_ler_argumentos_variavel_vazia_conta_como_ausente(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(config.VARIAVEL_BUCKET, "")
+    assert ler_argumentos([]).bucket is None
