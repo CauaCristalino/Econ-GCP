@@ -107,6 +107,12 @@ A criação está no README ("Como rodar a ingestão no Cloud Run"). Para rodar 
 gcloud run jobs execute ingestao --region=us-central1 --wait
 ```
 
+### Agendamento
+
+Cloud Scheduler `ingestao-diaria` em `us-central1`, `0 9 * * *` no fuso `America/Sao_Paulo`, com a
+conta `agendador-ingestao`, que só tem `roles/run.invoker` no job `ingestao`. Criação no README
+("Como agendar a execução diária").
+
 ### Rodar o dbt
 
 Instalar (a partir da raiz, com a `.venv` ativa):

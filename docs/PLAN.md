@@ -60,7 +60,9 @@ Itens marcados como *a definir* ainda dependem de uma decisão.
    de serviço `ingestao-run`, que só escreve no bucket do lake e no dataset `bronze`.
    Verificação: `gcloud run jobs execute ingestao --wait` termina com sucesso e a bronze ganha a
    partição do dia.
-4. ⬜ Cloud Scheduler diário (horário *a definir*).
+4. ✅ Cloud Scheduler `ingestao-diaria`, todo dia às 9h de Brasília (`America/Sao_Paulo`),
+   chamando a API do Cloud Run com a conta de serviço `agendador-ingestao`, que só pode executar
+   o job `ingestao`. Verificação: `gcloud scheduler jobs run` cria uma execução nova do job.
 5. ⬜ Decidir onde o dbt roda na nuvem: no mesmo job, em outro job ou no CI.
 6. ⬜ Alerta de falha da execução (canal *a definir*).
 
