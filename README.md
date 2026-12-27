@@ -13,7 +13,7 @@ Fonte: API SGS do Banco Central → data lake no Cloud Storage → BigQuery
 | 0 | Projeto GCP, alerta de orçamento, APIs | feita |
 | 1 | Ingestão local em Python (incremental, retry, testada) | feita |
 | 2 | Data lake no GCS e camada bronze no BigQuery | feita |
-| 3 | dbt: staging, marts, testes e docs | em andamento (silver e gold prontos; faltam docs e CI) |
+| 3 | dbt: staging, marts, testes e docs | em andamento (silver, gold e docs prontos; falta o dbt no CI) |
 | 4 | Container, Cloud Run Job e Cloud Scheduler | pendente |
 | 5 | Terraform e GitHub Actions | pendente |
 | 6 | Dashboard e README de portfólio | pendente |
@@ -161,6 +161,16 @@ dbt build
 ```
 
 A tabela `gold.mart_indicadores_mensais` tem uma linha por mês, com os indicadores e as métricas.
+
+Para ver a documentação do projeto (modelos, colunas, testes e o grafo de dependências):
+
+```bash
+dbt docs generate
+dbt docs serve
+```
+
+O `dbt docs serve` abre a página em `http://localhost:8080`; `Ctrl+C` encerra. O `dbt build` também
+grava as descrições nas tabelas e colunas do BigQuery, que aparecem no console e no Looker Studio.
 
 ## Como contribuir
 

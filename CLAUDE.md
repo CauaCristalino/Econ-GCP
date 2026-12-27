@@ -111,6 +111,16 @@ Tudo (silver e gold), com os testes de dados e o teste unitário do mart:
 dbt build
 ```
 
+Documentação (abre em `http://localhost:8080`):
+
+```bash
+dbt docs generate
+```
+
+```bash
+dbt docs serve
+```
+
 ## Regras de trabalho
 
 - **Nunca commitar no `main`.** Ele é protegido: exige PR e os checks `qualidade` e
