@@ -1,8 +1,8 @@
 name: dbt
 
-# Valida o projeto dbt sem acesso ao GCP: o `dbt parse` lê todos os YAML, o Jinja e as
-# referências entre modelos sem abrir conexão com o BigQuery. O `dbt build` de verdade no CI
-# depende de uma credencial do GCP (Workload Identity Federation), planejada para a Fase 5.
+# Valida o projeto dbt em duas etapas. O `dbt parse` lê todos os YAML, o Jinja e as referências
+# entre modelos sem abrir conexão com o BigQuery. Nos PRs, o `dbt build` roda de verdade nos
+# datasets do CI, com a Workload Identity Federation.
 on:
   pull_request:
   push:
@@ -32,3 +32,42 @@ jobs:
       # --warn-error faz avisos (como configuração depreciada) também reprovarem o PR.
       - name: Validar o projeto (dbt parse)
         run: dbt --warn-error parse
+
+  # O dbt build de verdade, no BigQuery, só em PR: roda os modelos e os testes de dados e
+  # unitários nos datasets ci_silver e ci_gold (target ci), nunca na silver e na gold.
+  # A conta dbt-ci só lê a bronze e só escreve nos datasets do CI (infra/dbt_ci.tf).
+  dbt-build:
+    if: github.event_name == 'pull_request'
+    needs: dbt-parse
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write # o token OIDC que o GCP troca pela conta dbt-ci
+    # Dois PRs ao mesmo tempo escreveriam nos mesmos datasets do CI.
+    concurrency:
+      group: dbt-ci
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: transform
+    steps:
+      - uses: actions/checkout@v5
+
+      # Não são segredos: sem um token de PR deste repositório, eles não dão acesso a nada.
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/635518257923/locations/global/workloadIdentityPools/github/providers/github-actions
+          service_account: dbt-ci@br-econ-pipeline.iam.gserviceaccount.com
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: transform/requirements.txt
+
+      - name: Instalar o dbt
+        run: pip install -r requirements.txt
+
+      - name: Modelos e testes nos datasets do CI (dbt build)
+        run: dbt build --target ci

@@ -291,6 +291,7 @@ vinha nas duas pontas de uma emenda. `_filtrar_e_deduplicar` mantém um registro
 | `ci.yml` | `qualidade` | todo PR e push no `main` | obrigatório |
 | `commits.yml` | `conventional-commits` | todo PR | obrigatório |
 | `dbt.yml` | `dbt-parse` | todo PR e push no `main` | obrigatório |
+| `dbt.yml` | `dbt-build` | todo PR, depois do `dbt-parse` | não obrigatório |
 | `docker.yml` | `imagem` | PR e push no `main` que mexem em `ingestion/` | não obrigatório |
 | `terraform.yml` | `terraform-validate`, `terraform-plan`, `terraform-apply` | PR (validate e plan) e push no `main` (validate e apply) que mexem em `infra/` | não obrigatório |
 | `dbt-diario.yml` | `dbt-build` | todo dia às 12h30 UTC e à mão | não é check de PR |
@@ -299,8 +300,14 @@ vinha nas duas pontas de uma emenda. `_filtrar_e_deduplicar` mantém um registro
 
 O `dbt-parse` roda `dbt --warn-error parse`, que confere os YAML, o Jinja e as referências entre
 modelos sem conexão com o BigQuery (o `dbt compile` precisa de credenciais). Ele não pega erro de
-SQL do BigQuery, coluna inexistente nem teste que falha nos dados: isso só aparece no `dbt build`,
-que no CI depende da Workload Identity Federation da Fase 5.
+SQL do BigQuery, coluna inexistente nem teste que falha nos dados: isso só aparece no `dbt build`.
+
+Por isso, em PR, o job `dbt-build` do mesmo workflow roda `dbt build --target ci` no BigQuery, com
+a conta `dbt-ci` pela Workload Identity Federation (só aceita tokens de PR). O target `ci` grava em
+`ci_silver`, e a macro `generate_schema_name` prefixa os schemas próprios com `ci_` (`ci_gold`). A
+conta só lê a bronze e só escreve nesses dois datasets, que ficam em `infra/dbt_ci.tf` com
+expiração de 2 dias nas tabelas. Os PRs rodam um de cada vez (`concurrency`), porque escrevem nos
+mesmos datasets.
 
 O `dbt-diario` é o dbt de produção: ele escreve na `silver` e na `gold` de verdade, por isso só
 roda no `main`, nunca em PR.

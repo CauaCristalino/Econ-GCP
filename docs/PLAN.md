@@ -86,12 +86,14 @@ Itens marcados como *a definir* ainda dependem de uma decisão.
    aceitar tokens de PR, e cada conta fica presa a uma origem (o `main` ou um PR) pelo atributo
    `attribute.origem`, calculado do evento e do `ref` do token. Verificação: o `terraform-plan` deste PR roda verde, e o `terraform-apply` do merge
    termina com `No changes` ou `Apply complete`.
-4. 🔄 Deploy automático da imagem no merge (`deploy.yml`): build, envio ao Artifact Registry e
+4. ✅ Deploy automático da imagem no merge (`deploy.yml`): build, envio ao Artifact Registry e
    `gcloud run jobs update` com a tag do commit, pela conta `deploy-github`, que só faz isso.
    Verificação: rodar o workflow à mão e ver o job com a imagem do commit
    (`gcloud run jobs describe ingestao --region=us-central1`), e a execução seguinte com sucesso.
-5. ⬜ `dbt build` no CI com a Workload Identity Federation, em datasets de CI separados para o PR
-   não sobrescrever `silver` e `gold`.
+5. 🔄 `dbt build --target ci` nos PRs (job `dbt-build` do `dbt.yml`), com a conta `dbt-ci` pela
+   Workload Identity Federation, nos datasets `ci_silver` e `ci_gold` (expiração de 2 dias), para
+   o PR não sobrescrever `silver` e `gold`. Verificação: o `dbt-build` deste PR roda verde, e
+   `ci_gold.mart_indicadores_mensais` aparece no BigQuery.
 
 ## Fase 6: Dashboard e portfólio ⬜
 
