@@ -83,8 +83,8 @@ Itens marcados como *a definir* ainda dependem de uma decisão.
    nada a destruir nem a recriar, e depois do `apply` responde `No changes`.
 3. 🔄 `terraform plan` em PR (conta `terraform-plan`, só leitura) e `apply` no merge (conta
    `terraform-apply`) pelo `terraform.yml`, com a Workload Identity Federation. O provedor passa a
-   aceitar tokens de PR, e cada conta fica presa a uma origem pelo `sub` do token (o `main` ou um
-   PR). Verificação: o `terraform-plan` deste PR roda verde, e o `terraform-apply` do merge
+   aceitar tokens de PR, e cada conta fica presa a uma origem (o `main` ou um PR) pelo atributo
+   `attribute.origem`, calculado do evento e do `ref` do token. Verificação: o `terraform-plan` deste PR roda verde, e o `terraform-apply` do merge
    termina com `No changes` ou `Apply complete`.
 4. ⬜ Deploy automático da imagem no merge: build, envio ao Artifact Registry e
    `gcloud run jobs update` com a tag do commit, por uma conta que só faz isso.
