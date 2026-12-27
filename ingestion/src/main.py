@@ -16,7 +16,7 @@ from google.cloud import bigquery
 
 from src import config
 from src.extract import ExtractError, Registro, extrair_serie
-from src.load_bq import DestinoBq, carregar_bronze, uri_do_dia
+from src.load_bq import DestinoBq, carregar_bronze, ultimas_datas_carregadas, uri_do_dia
 from src.load_gcs import DestinoGcs, salvar_bruto_gcs
 from src.local_store import salvar_bruto, ultima_data_carregada
 from src.logging_config import configurar_logging
@@ -35,13 +35,26 @@ def executar(
     """Extrai cada série, grava o bruto e carrega a bronze. Devolve quantas etapas falharam.
 
     Cada série que falha conta 1, e a carga da bronze que falha conta mais 1.
+    Com BigQuery, a última data carregada vem da bronze; sem ele, do disco local.
     """
+    ultimas_bq: dict[int, date] | None = None
+    if bq is not None:
+        try:
+            ultimas_bq = ultimas_datas_carregadas(bq, antes_de=hoje)
+        except (GoogleAPIError, OSError):
+            # Sem saber o que já foi carregado, qualquer pedido seria um chute.
+            logger.exception("falha ao consultar a última data", extra={"tabela": bq.tabela})
+            return 1
+
     falhas = 0
     enviadas = 0
     with requests.Session() as session:
         for serie in series:
             try:
-                ultima = ultima_data_carregada(raiz, serie.codigo, antes_de=hoje)
+                if ultimas_bq is None:
+                    ultima = ultima_data_carregada(raiz, serie.codigo, antes_de=hoje)
+                else:
+                    ultima = ultimas_bq.get(serie.codigo)
                 registros = extrair_serie(session, serie, ultima, hoje)
             except ExtractError:
                 # Uma série fora do ar não deve impedir as outras de carregar.

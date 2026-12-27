@@ -138,6 +138,7 @@ def _destinos() -> tuple[DestinoGcs, DestinoBq]:
     cliente_bq = MagicMock()
     cliente_bq.project = "projeto-teste"
     cliente_bq.load_table_from_uri.return_value.output_rows = 1
+    cliente_bq.query.return_value.result.return_value = []
     return DestinoGcs(MagicMock(), "meu-bucket"), DestinoBq(cliente_bq, "bronze.tabela")
 
 
@@ -176,3 +177,39 @@ def test_executar_falha_na_bronze_conta_uma_falha_e_mantem_o_bruto(tmp_path: Pat
     assert executar(tmp_path, hoje, series=(IPCA,), gcs=gcs, bq=bq) == 1
 
     assert caminho_particao(tmp_path, 433, hoje).exists()
+
+
+@responses.activate
+def test_executar_com_bigquery_le_a_ultima_data_da_bronze(tmp_path: Path) -> None:
+    # O disco local diz junho, mas a bronze só tem até maio: vale a bronze.
+    salvar_bruto(tmp_path, 433, date(2024, 6, 14), [{"data": "01/06/2024", "valor": "0.21"}])
+    responses.get(URL_433, json=[{"data": "01/06/2024", "valor": "0.21"}])
+    gcs, bq = _destinos()
+    bq.cliente.query.return_value.result.return_value = [
+        {"codigo_serie": 433, "ultima": date(2024, 5, 1)}
+    ]
+
+    assert executar(tmp_path, date(2024, 6, 15), series=(IPCA,), gcs=gcs, bq=bq) == 0
+
+    assert responses.calls[0].request.params["dataInicial"] == "02/05/2024"
+
+
+@responses.activate
+def test_executar_serie_ausente_na_bronze_faz_a_carga_historica(tmp_path: Path) -> None:
+    responses.get(URL_433, json=[{"data": "01/06/2024", "valor": "0.21"}])
+    gcs, bq = _destinos()
+
+    assert executar(tmp_path, date(2024, 6, 15), series=(IPCA,), gcs=gcs, bq=bq) == 0
+
+    assert responses.calls[0].request.params["dataInicial"] == "01/01/2000"
+
+
+@responses.activate
+def test_executar_sem_a_ultima_data_nao_pede_nada_a_api(tmp_path: Path) -> None:
+    gcs, bq = _destinos()
+    bq.cliente.query.return_value.result.side_effect = BadRequest("consulta inválida")
+
+    assert executar(tmp_path, date(2024, 6, 15), series=(IPCA, IGPM), gcs=gcs, bq=bq) == 1
+
+    assert len(responses.calls) == 0
+    gcs.cliente.bucket.assert_not_called()

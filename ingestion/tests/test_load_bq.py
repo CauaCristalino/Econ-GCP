@@ -1,9 +1,16 @@
 from datetime import date
 from unittest.mock import MagicMock
 
+from google.api_core.exceptions import NotFound
 from google.cloud import bigquery
 
-from src.load_bq import ESQUEMA_BRONZE, DestinoBq, carregar_bronze, uri_do_dia
+from src.load_bq import (
+    ESQUEMA_BRONZE,
+    DestinoBq,
+    carregar_bronze,
+    ultimas_datas_carregadas,
+    uri_do_dia,
+)
 
 
 def _cliente_falso(linhas: int = 0) -> MagicMock:
@@ -47,3 +54,38 @@ def test_carregar_bronze_substitui_so_a_particao_do_dia() -> None:
     assert config_carga.source_format == bigquery.SourceFormat.NEWLINE_DELIMITED_JSON
     assert config_carga.schema == ESQUEMA_BRONZE
     cliente.load_table_from_uri.return_value.result.assert_called_once_with()
+
+
+def test_ultimas_datas_carregadas_devolve_a_maior_data_por_serie() -> None:
+    cliente = _cliente_falso()
+    cliente.query.return_value.result.return_value = [
+        {"codigo_serie": 433, "ultima": date(2026, 11, 1)},
+        {"codigo_serie": 432, "ultima": date(2026, 12, 26)},
+    ]
+
+    ultimas = ultimas_datas_carregadas(DestinoBq(cliente, "bronze.tabela"), date(2026, 12, 27))
+
+    assert ultimas == {433: date(2026, 11, 1), 432: date(2026, 12, 26)}
+
+
+def test_ultimas_datas_carregadas_ignora_a_particao_de_hoje() -> None:
+    cliente = _cliente_falso()
+
+    ultimas_datas_carregadas(DestinoBq(cliente, "bronze.tabela"), date(2026, 12, 27))
+
+    consulta = cliente.query.call_args.args[0]
+    assert "FROM `projeto-teste.bronze.tabela`" in consulta
+    assert "_PARTITIONDATE < @antes_de" in consulta
+    (parametro,) = cliente.query.call_args.kwargs["job_config"].query_parameters
+    assert (parametro.name, parametro.type_, parametro.value) == (
+        "antes_de",
+        "DATE",
+        date(2026, 12, 27),
+    )
+
+
+def test_ultimas_datas_carregadas_sem_tabela_e_vazio() -> None:
+    cliente = _cliente_falso()
+    cliente.query.return_value.result.side_effect = NotFound("tabela não existe")
+
+    assert ultimas_datas_carregadas(DestinoBq(cliente, "bronze.tabela"), date(2026, 12, 27)) == {}
