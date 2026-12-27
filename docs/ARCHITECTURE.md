@@ -40,7 +40,7 @@ Cloud Run Job disparado pelo Cloud Scheduler.
 | Testes | `pytest`, `responses`, `unittest.mock` |
 | Qualidade | `ruff` (lint e formatação), `mypy --strict` |
 | CI | GitHub Actions |
-| Transformação | dbt Core com `dbt-bigquery` (projeto em `transform/`: fonte bronze e staging) |
+| Transformação | dbt Core com `dbt-bigquery` (projeto em `transform/`: fonte bronze, staging e mart) |
 | Planejado | Cloud Run, Cloud Scheduler, Terraform, Looker Studio |
 
 As versões estão em `ingestion/requirements*.txt` e `transform/requirements.txt`; a configuração
@@ -134,6 +134,28 @@ No dbt, a tabela é a fonte `bronze.bcb_series_raw` (`transform/models/staging/s
   `dbt_utils`.
 - **View:** a bronze é pequena, então ler a bronze a cada consulta custa pouco e o
   dado fica sempre atual, sem tabela para manter.
+
+### Gold: `gold.mart_indicadores_mensais` (tabela)
+
+Uma linha por mês, do primeiro ao último mês com dado (meses sem dado entram com NULL, para a
+janela de 12 meses não pular buracos).
+
+| Coluna | Cálculo |
+| --- | --- |
+| `mes` | primeiro dia do mês |
+| `selic_meta_aa` | Selic meta (432) no último dia com dado do mês, % a.a. |
+| `ipca_mes`, `igpm_mes` | variação do mês (433 e 189), % |
+| `ipca_12m`, `igpm_12m` | `(produto de (1 + mês/100) nos 12 meses - 1) * 100`; NULL se faltar um mês |
+| `juro_real_aa` | `((1 + selic/100) / (1 + ipca_12m/100) - 1) * 100` (Fisher, ex-post) |
+| `dolar_medio` | média do dólar de venda (1) nos dias com cotação do mês, R$ |
+| `dolar_fim_mes` | dólar de venda no último dia com cotação do mês, R$ |
+
+- **Dataset próprio:** o mart usa `+schema: gold`, e a macro `generate_schema_name` usa esse
+  nome sem o prefixo do target (o padrão do dbt criaria `silver_gold`).
+- **Tabela, não view:** o dashboard lê a gold muitas vezes; a tabela é recalculada a cada
+  `dbt build` e as leituras ficam baratas.
+- **Teste unitário** (`unit_tests` no YAML do mart): com IPCA de 1% em todos os meses de 2024 e
+  Selic de 10,5%, confere o acumulado de 12 meses, o juro real e o dólar de dezembro.
 
 ## 4. Integrações
 

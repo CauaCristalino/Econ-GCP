@@ -13,7 +13,7 @@ Fonte: API SGS do Banco Central → data lake no Cloud Storage → BigQuery
 | 0 | Projeto GCP, alerta de orçamento, APIs | feita |
 | 1 | Ingestão local em Python (incremental, retry, testada) | feita |
 | 2 | Data lake no GCS e camada bronze no BigQuery | feita |
-| 3 | dbt: staging, marts, testes e docs | em andamento (fonte bronze e staging prontos; faltam os marts) |
+| 3 | dbt: staging, marts, testes e docs | em andamento (silver e gold prontos; faltam docs e CI) |
 | 4 | Container, Cloud Run Job e Cloud Scheduler | pendente |
 | 5 | Terraform e GitHub Actions | pendente |
 | 6 | Dashboard e README de portfólio | pendente |
@@ -53,7 +53,8 @@ ingestion/
 transform/                    # projeto dbt (silver e gold no BigQuery)
 ├── models/
 │   ├── staging/              # silver: fonte bronze (sources.yml) e stg_bcb_series
-│   └── marts/                # gold: métricas para o dashboard
+│   └── marts/                # gold: mart_indicadores_mensais
+├── macros/                   # generate_schema_name (dataset gold sem prefixo)
 ├── tests/                    # testes próprios (série + data única no staging)
 ├── dbt_project.yml
 ├── profiles.yml              # perfil do BigQuery (sem segredo; usa o login do gcloud)
@@ -152,6 +153,14 @@ dbt build --select stg_bcb_series
 
 A view `silver.stg_bcb_series` tem uma linha por série e data, com `data` como DATE e `valor`
 como NUMERIC.
+
+Para criar tudo (silver e gold) e rodar todos os testes, incluindo o teste unitário do mart:
+
+```bash
+dbt build
+```
+
+A tabela `gold.mart_indicadores_mensais` tem uma linha por mês, com os indicadores e as métricas.
 
 ## Como contribuir
 

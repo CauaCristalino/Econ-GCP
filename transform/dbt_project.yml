@@ -19,9 +19,10 @@ models:
     # silver: tipagem e deduplicação da bronze.
     staging:
       +materialized: view
-    # gold: métricas prontas para o dashboard.
+    # gold: métricas prontas para o dashboard, em um dataset próprio.
     marts:
       +materialized: table
+      +schema: gold
 
 flags:
   # Não enviar estatísticas de uso anônimas para a dbt Labs.

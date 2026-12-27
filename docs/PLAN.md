@@ -41,7 +41,8 @@ Itens marcados como *a definir* ainda dependem de uma decisão.
 2. ✅ Declarar a fonte bronze (`sources.yml`) com teste de frescor.
 3. ✅ Modelo de staging (silver): tipar `data` como DATE e `valor` como NUMERIC, deduplicar
    por série e data. Testes: `not_null`, `unique` na combinação série + data.
-4. ⬜ Marts (gold): métricas *a definir* (por exemplo, juro real e variação em 12 meses).
+4. ✅ Marts (gold): `mart_indicadores_mensais`, com Selic, IPCA e IGP-M no mês e em 12 meses,
+   juro real ex-post e dólar médio e de fim de mês.
 5. ⬜ Gerar a documentação (`dbt docs generate`).
 6. ⬜ Rodar `dbt build` no CI (acesso do CI ao GCP *a definir*).
 

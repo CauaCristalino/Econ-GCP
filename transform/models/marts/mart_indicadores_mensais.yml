@@ -1,0 +1,69 @@
+version: 2
+
+models:
+  - name: mart_indicadores_mensais
+    description: >
+      Uma linha por mês, do primeiro ao último mês com dado, com os 4 indicadores e as métricas
+      derivadas. É a tabela que o dashboard lê.
+    columns:
+      - name: mes
+        description: Primeiro dia do mês.
+        data_tests:
+          - not_null
+          - unique
+      - name: selic_meta_aa
+        description: Selic meta em vigor no último dia com dado do mês, em % ao ano (série 432).
+      - name: ipca_mes
+        description: Variação do IPCA no mês, em % (série 433). NULL antes da divulgação.
+      - name: ipca_12m
+        description: IPCA acumulado nos últimos 12 meses, em %. NULL se faltar algum mês na janela.
+      - name: igpm_mes
+        description: Variação do IGP-M no mês, em % (série 189).
+      - name: igpm_12m
+        description: IGP-M acumulado nos últimos 12 meses, em %.
+      - name: juro_real_aa
+        description: >
+          Juro real ex-post em % ao ano: (1 + Selic meta) / (1 + IPCA 12 meses) - 1.
+      - name: dolar_medio
+        description: Média do dólar comercial de venda nos dias com cotação no mês, em R$ (série 1).
+      - name: dolar_fim_mes
+        description: Dólar comercial de venda no último dia com cotação do mês, em R$.
+
+unit_tests:
+  - name: test_mart_indicadores_mensais_acumula_12_meses_e_juro_real
+    description: >
+      Com IPCA de 1% em todos os meses de 2024, o acumulado só aparece em dezembro e vale
+      1,01^12 - 1. Com Selic de 10,5%, o juro real de dezembro é 1,105 / 1,126825 - 1.
+    model: mart_indicadores_mensais
+    given:
+      - input: ref('stg_bcb_series')
+        rows:
+          - {codigo_serie: 433, data: "2024-01-01", valor: 1.0}
+          - {codigo_serie: 433, data: "2024-02-01", valor: 1.0}
+          - {codigo_serie: 433, data: "2024-03-01", valor: 1.0}
+          - {codigo_serie: 433, data: "2024-04-01", valor: 1.0}
+          - {codigo_serie: 433, data: "2024-05-01", valor: 1.0}
+          - {codigo_serie: 433, data: "2024-06-01", valor: 1.0}
+          - {codigo_serie: 433, data: "2024-07-01", valor: 1.0}
+          - {codigo_serie: 433, data: "2024-08-01", valor: 1.0}
+          - {codigo_serie: 433, data: "2024-09-01", valor: 1.0}
+          - {codigo_serie: 433, data: "2024-10-01", valor: 1.0}
+          - {codigo_serie: 433, data: "2024-11-01", valor: 1.0}
+          - {codigo_serie: 433, data: "2024-12-01", valor: 1.0}
+          - {codigo_serie: 432, data: "2024-12-10", valor: 10.5}
+          - {codigo_serie: 1, data: "2024-12-02", valor: 5.0}
+          - {codigo_serie: 1, data: "2024-12-31", valor: 6.0}
+    expect:
+      rows:
+          - {mes: "2024-01-01", ipca_12m: null, juro_real_aa: null}
+          - {mes: "2024-02-01", ipca_12m: null, juro_real_aa: null}
+          - {mes: "2024-03-01", ipca_12m: null, juro_real_aa: null}
+          - {mes: "2024-04-01", ipca_12m: null, juro_real_aa: null}
+          - {mes: "2024-05-01", ipca_12m: null, juro_real_aa: null}
+          - {mes: "2024-06-01", ipca_12m: null, juro_real_aa: null}
+          - {mes: "2024-07-01", ipca_12m: null, juro_real_aa: null}
+          - {mes: "2024-08-01", ipca_12m: null, juro_real_aa: null}
+          - {mes: "2024-09-01", ipca_12m: null, juro_real_aa: null}
+          - {mes: "2024-10-01", ipca_12m: null, juro_real_aa: null}
+          - {mes: "2024-11-01", ipca_12m: null, juro_real_aa: null}
+          - {mes: "2024-12-01", ipca_12m: 12.6825, juro_real_aa: -1.9369, dolar_medio: 5.5, dolar_fim_mes: 6.0}
