@@ -14,6 +14,6 @@ BigQuery.
 Séries usadas (códigos do SGS): 432 (Selic meta), 433 (IPCA), 189 (IGP-M) e 1 (dólar comercial
 de venda).
 
-O código e as decisões estão no repositório, em `README.md` e `docs/ARCHITECTURE.md`.
+O código e as decisões estão no repositório, em `README.md`, `docs/ARCHITECTURE.md` e `docs/OPERACAO.md`.
 
 {% enddocs %}
