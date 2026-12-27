@@ -56,7 +56,10 @@ Itens marcados como *a definir* ainda dependem de uma decisão.
    de vulnerabilidades (cobrada por imagem) e com a política de limpeza
    `deploy/limpeza-artifact-registry.json` (mantém as 2 versões mais recentes). Envio manual
    até a Fase 5. Verificação: `gcloud artifacts docker images list` mostra a imagem.
-3. ⬜ Cloud Run Job com conta de serviço de privilégio mínimo.
+3. ✅ Cloud Run Job `ingestao` (1 vCPU, 512 MiB, 1 nova tentativa, limite de 15 min) com a conta
+   de serviço `ingestao-run`, que só escreve no bucket do lake e no dataset `bronze`.
+   Verificação: `gcloud run jobs execute ingestao --wait` termina com sucesso e a bronze ganha a
+   partição do dia.
 4. ⬜ Cloud Scheduler diário (horário *a definir*).
 5. ⬜ Decidir onde o dbt roda na nuvem: no mesmo job, em outro job ou no CI.
 6. ⬜ Alerta de falha da execução (canal *a definir*).

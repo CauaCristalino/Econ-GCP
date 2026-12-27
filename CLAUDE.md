@@ -97,6 +97,16 @@ Repositório Docker `pipeline` no Artifact Registry (`us-central1`), imagem
 A preparação do repositório e o envio estão no README ("Como publicar a imagem"). O build do envio
 usa `--platform linux/amd64 --provenance=false`.
 
+### Rodar no Cloud Run
+
+Cloud Run Job `ingestao` em `us-central1`, com a conta de serviço
+`ingestao-run@br-econ-pipeline.iam.gserviceaccount.com` e `BUCKET_RAW=br-econ-pipeline-raw`.
+A criação está no README ("Como rodar a ingestão no Cloud Run"). Para rodar e esperar:
+
+```bash
+gcloud run jobs execute ingestao --region=us-central1 --wait
+```
+
 ### Rodar o dbt
 
 Instalar (a partir da raiz, com a `.venv` ativa):
