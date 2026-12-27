@@ -52,7 +52,10 @@ Itens marcados como *a definir* ainda dependem de uma decisão.
 1. ✅ `Dockerfile` da ingestão (`ingestion/Dockerfile`), sem root e no fuso de Brasília, com o
    workflow `docker.yml` construindo a imagem em todo PR que mexe em `ingestion/`.
    Verificação: `docker build` e `docker run` locais.
-2. ⬜ Imagem no Artifact Registry.
+2. ✅ Imagem no Artifact Registry: repositório Docker `pipeline` em `us-central1`, sem varredura
+   de vulnerabilidades (cobrada por imagem) e com a política de limpeza
+   `deploy/limpeza-artifact-registry.json` (mantém as 2 versões mais recentes). Envio manual
+   até a Fase 5. Verificação: `gcloud artifacts docker images list` mostra a imagem.
 3. ⬜ Cloud Run Job com conta de serviço de privilégio mínimo.
 4. ⬜ Cloud Scheduler diário (horário *a definir*).
 5. ⬜ Decidir onde o dbt roda na nuvem: no mesmo job, em outro job ou no CI.
