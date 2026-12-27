@@ -11,7 +11,7 @@ resource "google_service_account" "deploy_github" {
 resource "google_service_account_iam_member" "deploy_github_wif" {
   service_account_id = google_service_account.deploy_github.name
   role               = "roles/iam.workloadIdentityUser"
-  member             = "${local.principal_wif}/${local.sub_main}"
+  member             = local.membro_main
 }
 
 # Enviar imagens só para o repositório pipeline.
