@@ -12,7 +12,7 @@ Fonte: API SGS do Banco Central → data lake no Cloud Storage → BigQuery
 | --- | --- | --- |
 | 0 | Projeto GCP, alerta de orçamento, APIs | feita |
 | 1 | Ingestão local em Python (incremental, retry, testada) | feita |
-| 2 | Data lake no GCS e camada bronze no BigQuery | em andamento (envio ao GCS pronto, ainda não ligado) |
+| 2 | Data lake no GCS e camada bronze no BigQuery | em andamento (envio ao GCS ligado; falta o BigQuery) |
 | 3 | dbt: staging, marts, testes e docs | pendente |
 | 4 | Container, Cloud Run Job e Cloud Scheduler | pendente |
 | 5 | Terraform e GitHub Actions | pendente |
@@ -43,7 +43,7 @@ ingestion/
 │   ├── config.py             # séries, URL da API, limites de retry e de janela
 │   ├── extract.py            # chamadas à API SGS com retry e carga incremental
 │   ├── local_store.py        # grava o JSON bruto no layout particionado
-│   ├── load_gcs.py           # envia o bruto ao Cloud Storage em NDJSON (ainda não ligado)
+│   ├── load_gcs.py           # envia o bruto ao Cloud Storage em NDJSON
 │   ├── logging_config.py     # logs estruturados em JSON
 │   └── main.py               # ponto de entrada
 ├── tests/
@@ -55,7 +55,7 @@ pyproject.toml                # configuração do ruff, mypy e pytest
 
 As pastas `transform/` (dbt) e `infra/` (Terraform) entram nas fases 3 e 5.
 
-## Como rodar a ingestão local
+## Como rodar a ingestão
 
 Requer Python 3.12.
 
@@ -92,9 +92,19 @@ cd ingestion
 python -m src.main
 ```
 
-O dado bruto vai para `ingestion/data/raw/bcb/serie=<codigo>/ingestion_date=AAAA-MM-DD/dados.json`,
-o mesmo layout que o bucket terá na Fase 2. A pasta `data/` não é versionada.
-Para gravar em outra pasta, use `python -m src.main --saida <pasta>`.
+O dado bruto vai para `ingestion/data/raw/bcb/serie=<codigo>/ingestion_date=AAAA-MM-DD/dados.json`.
+A pasta `data/` não é versionada. Para gravar em outra pasta, use `--saida <pasta>`.
+
+Para enviar também ao data lake, informe o bucket com `--bucket` ou com a variável de ambiente
+`BUCKET_RAW`. É preciso ter as credenciais do GCP na máquina
+(`gcloud auth application-default login`):
+
+```bash
+python -m src.main --bucket br-econ-pipeline-raw
+```
+
+O objeto vai para `gs://<bucket>/bcb/serie=<codigo>/ingestion_date=AAAA-MM-DD/dados.json`, em NDJSON.
+Sem bucket, a ingestão grava só no disco local e não precisa de credenciais.
 
 ## Como contribuir
 
@@ -120,6 +130,9 @@ Para gravar em outra pasta, use `python -m src.main --saida <pasta>`.
 
 - **NDJSON no lake:** o BigQuery não carrega uma lista JSON, então cada linha do arquivo no bucket
   é um objeto, com `codigo_serie` em cada linha.
+- **Primeiro o bucket, depois o disco local:** a "última data carregada" ainda é lida do disco.
+  Se o upload falhar, o arquivo local não é gravado, a série conta como falha e a próxima
+  execução pede o mesmo período de novo, sem deixar buraco no lake.
 - **Mesmo layout particionado** do armazenamento local (`bcb/serie=<codigo>/ingestion_date=...`),
   e o objeto do dia é sobrescrito, o que mantém a carga idempotente.
 - **Região `us-central1`:** o nível gratuito do Cloud Storage só cobre armazenamento regional

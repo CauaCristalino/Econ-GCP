@@ -62,8 +62,13 @@ cd ingestion
 python -m src.main
 ```
 
-Opção: `--saida <pasta>` (padrão `data/raw`, relativo à pasta atual). O bruto vai para
-`ingestion/data/raw/bcb/serie=<codigo>/ingestion_date=AAAA-MM-DD/dados.json`.
+Opções:
+
+- `--saida <pasta>` (padrão `data/raw`, relativo à pasta atual). O bruto vai para
+  `ingestion/data/raw/bcb/serie=<codigo>/ingestion_date=AAAA-MM-DD/dados.json`.
+- `--bucket <nome>` (padrão: variável de ambiente `BUCKET_RAW`). Envia também ao Cloud Storage,
+  usando as credenciais do `gcloud auth application-default login`. Sem bucket, grava só local.
+
 O processo sai com código 1 se alguma série falhar.
 
 ## Regras de trabalho
