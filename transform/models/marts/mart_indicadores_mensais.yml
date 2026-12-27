@@ -55,17 +55,17 @@ unit_tests:
           - {codigo_serie: 1, data: "2024-12-31", valor: 6.0}
     expect:
       rows:
-          - {mes: "2024-01-01", ipca_12m: null, juro_real_aa: null}
-          - {mes: "2024-02-01", ipca_12m: null, juro_real_aa: null}
-          - {mes: "2024-03-01", ipca_12m: null, juro_real_aa: null}
-          - {mes: "2024-04-01", ipca_12m: null, juro_real_aa: null}
-          - {mes: "2024-05-01", ipca_12m: null, juro_real_aa: null}
-          - {mes: "2024-06-01", ipca_12m: null, juro_real_aa: null}
-          - {mes: "2024-07-01", ipca_12m: null, juro_real_aa: null}
-          - {mes: "2024-08-01", ipca_12m: null, juro_real_aa: null}
-          - {mes: "2024-09-01", ipca_12m: null, juro_real_aa: null}
-          - {mes: "2024-10-01", ipca_12m: null, juro_real_aa: null}
-          - {mes: "2024-11-01", ipca_12m: null, juro_real_aa: null}
+          - {mes: "2024-01-01", ipca_12m: null, juro_real_aa: null, dolar_medio: null, dolar_fim_mes: null}
+          - {mes: "2024-02-01", ipca_12m: null, juro_real_aa: null, dolar_medio: null, dolar_fim_mes: null}
+          - {mes: "2024-03-01", ipca_12m: null, juro_real_aa: null, dolar_medio: null, dolar_fim_mes: null}
+          - {mes: "2024-04-01", ipca_12m: null, juro_real_aa: null, dolar_medio: null, dolar_fim_mes: null}
+          - {mes: "2024-05-01", ipca_12m: null, juro_real_aa: null, dolar_medio: null, dolar_fim_mes: null}
+          - {mes: "2024-06-01", ipca_12m: null, juro_real_aa: null, dolar_medio: null, dolar_fim_mes: null}
+          - {mes: "2024-07-01", ipca_12m: null, juro_real_aa: null, dolar_medio: null, dolar_fim_mes: null}
+          - {mes: "2024-08-01", ipca_12m: null, juro_real_aa: null, dolar_medio: null, dolar_fim_mes: null}
+          - {mes: "2024-09-01", ipca_12m: null, juro_real_aa: null, dolar_medio: null, dolar_fim_mes: null}
+          - {mes: "2024-10-01", ipca_12m: null, juro_real_aa: null, dolar_medio: null, dolar_fim_mes: null}
+          - {mes: "2024-11-01", ipca_12m: null, juro_real_aa: null, dolar_medio: null, dolar_fim_mes: null}
           - {mes: "2024-12-01", ipca_12m: 12.6825, juro_real_aa: -1.9369, dolar_medio: 5.5, dolar_fim_mes: 6.0}
 
   - name: test_mart_indicadores_mensais_sem_acumulado_com_mes_faltando
