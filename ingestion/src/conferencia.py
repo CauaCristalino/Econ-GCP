@@ -61,7 +61,14 @@ def _estado_concluida(execucao: Mapping[str, Any]) -> str:
 
 def main(entrada: str, hoje: date) -> int:
     configurar_logging()
-    problema = situacao_de_hoje(json.loads(entrada), hoje)
+    try:
+        execucoes = json.loads(entrada)
+    except json.JSONDecodeError:
+        # Entrada vazia ou quebrada: o gcloud falhou antes. Sem a lista, não dá para dizer que
+        # a ingestão rodou, então isso também conta como problema.
+        logger.exception("lista de execuções ilegível", extra={"inicio": entrada[:200]})
+        return 1
+    problema = situacao_de_hoje(execucoes, hoje)
     if problema is not None:
         logger.error("ingestão de hoje com problema", extra={"motivo": problema})
         return 1

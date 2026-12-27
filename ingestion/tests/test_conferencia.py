@@ -70,3 +70,8 @@ def test_main_sai_com_1_quando_ha_problema() -> None:
 def test_main_sai_com_0_quando_a_ingestao_deu_certo() -> None:
     execucoes = [_execucao("ingestao-a", "2026-12-28T12:00:41Z", "True")]
     assert main(json.dumps(execucoes), HOJE) == 0
+
+
+@pytest.mark.parametrize("entrada", ["", "ERROR: (gcloud) sem permissão"])
+def test_main_sai_com_1_quando_a_entrada_nao_e_json(entrada: str) -> None:
+    assert main(entrada, HOJE) == 1
