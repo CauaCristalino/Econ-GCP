@@ -26,8 +26,23 @@ main.py
                            Looker Studio                                (planejado)
 ```
 
-Hoje a ingestão roda localmente pela linha de comando. A execução diária planejada é um
-Cloud Run Job disparado pelo Cloud Scheduler.
+Hoje a ingestão roda pela linha de comando, direto no Python ou na imagem Docker
+(`ingestion/Dockerfile`). A execução diária planejada é essa imagem num Cloud Run Job disparado
+pelo Cloud Scheduler.
+
+### Imagem Docker (`ingestion/Dockerfile`)
+
+- Base `python:3.12-slim`, com só `requirements.txt` e `src/` (o `.dockerignore` barra o resto,
+  inclusive testes e `data/`). As dependências são instaladas antes de copiar o código, para um
+  build que só muda o código reaproveitar a camada do `pip install`.
+- Roda como o usuário `ingestao` (uid 10001), sem root.
+- `TZ=America/Sao_Paulo`: o Cloud Run roda em UTC, e sem isso o `date.today()` passaria para o
+  dia seguinte a partir das 21h de Brasília.
+- `ENTRYPOINT python -m src.main` com `CMD --saida /tmp/data/raw`: o bruto local vai para uma
+  pasta que o usuário sem root pode escrever. Argumentos no `docker run` substituem o `CMD`.
+- O bucket vem da variável `BUCKET_RAW`; as credenciais, das Application Default Credentials (no
+  Cloud Run, a conta de serviço do job).
+- O workflow `docker.yml` constrói a imagem, roda `--help` e confere o usuário e o fuso.
 
 ## 2. Stack
 
@@ -41,6 +56,7 @@ Cloud Run Job disparado pelo Cloud Scheduler.
 | Qualidade | `ruff` (lint e formatação), `mypy --strict` |
 | CI | GitHub Actions |
 | Transformação | dbt Core com `dbt-bigquery` (projeto em `transform/`: fonte bronze, staging e mart) |
+| Container | Docker (`python:3.12-slim`) |
 | Planejado | Cloud Run, Cloud Scheduler, Terraform, Looker Studio |
 
 As versões estão em `ingestion/requirements*.txt` e `transform/requirements.txt`; a configuração
@@ -219,6 +235,7 @@ vinha nas duas pontas de uma emenda. `_filtrar_e_deduplicar` mantém um registro
 | `ci.yml` | `qualidade` | todo PR e push no `main` | obrigatório |
 | `commits.yml` | `conventional-commits` | todo PR | obrigatório |
 | `dbt.yml` | `dbt-parse` | todo PR e push no `main` | não obrigatório (ainda) |
+| `docker.yml` | `imagem` | PR e push no `main` que mexem em `ingestion/` | não obrigatório |
 | `gemini-review.yml` | `review` | PR aberto ou pronto para revisão; comentário `@gemini-cli /review` de quem tem acesso de escrita | consultivo |
 
 O `dbt-parse` roda `dbt --warn-error parse`, que confere os YAML, o Jinja e as referências entre

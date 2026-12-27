@@ -47,9 +47,11 @@ Itens marcados como *a definir* ainda dependem de uma decisão.
 6. ✅ Validar o dbt no CI sem acesso ao GCP (`dbt --warn-error parse`, workflow `dbt.yml`).
    O `dbt build` no CI fica para a Fase 5, junto com a Workload Identity Federation.
 
-## Fase 4: Execução diária na nuvem ⬜
+## Fase 4: Execução diária na nuvem 🔄
 
-1. ⬜ `Dockerfile` da ingestão. Verificação: `docker build` e `docker run` locais.
+1. ✅ `Dockerfile` da ingestão (`ingestion/Dockerfile`), sem root e no fuso de Brasília, com o
+   workflow `docker.yml` construindo a imagem em todo PR que mexe em `ingestion/`.
+   Verificação: `docker build` e `docker run` locais.
 2. ⬜ Imagem no Artifact Registry.
 3. ⬜ Cloud Run Job com conta de serviço de privilégio mínimo.
 4. ⬜ Cloud Scheduler diário (horário *a definir*).
@@ -77,8 +79,8 @@ Encontrados na análise do código; ainda não corrigidos.
 
 - O bruto local é uma lista JSON e o do GCS é NDJSON; a função `salvar_bruto` existe nos dois
   formatos com nomes parecidos.
-- Com bucket, o bruto local é só uma cópia; ainda é gravado mesmo sem ser lido. Falta decidir se
-  ele continua existindo no Cloud Run.
+- Com bucket, o bruto local é só uma cópia; ainda é gravado mesmo sem ser lido. No container ele
+  vai para `/tmp/data/raw`, que no Cloud Run ocupa memória e some ao fim da execução.
 - Sem bucket, um arquivo local corrompido ou com nome de partição inválido faz
   `ultima_data_carregada` lançar `ValueError`, que o `executar` não captura: a execução inteira
   para, em vez de falhar só aquela série. Não há teste desse caso.
@@ -89,5 +91,5 @@ Encontrados na análise do código; ainda não corrigidos.
 - O gatilho `@gemini-cli /review` mantém o nome da primeira versão, que usava o Gemini CLI.
 - `commits.yml` não termina com quebra de linha.
 - `ruff` e `mypy` não têm limite superior de versão; uma versão nova pode quebrar o CI.
-- `date.today()` usa o fuso da máquina; no Cloud Run (UTC), a `ingestion_date` pode cair no dia
-  seguinte ao do Brasil.
+- `date.today()` usa o fuso da máquina. A imagem fixa `TZ=America/Sao_Paulo`, mas quem rodar a
+  ingestão fora dela num relógio UTC ainda pode ter a `ingestion_date` no dia seguinte ao do Brasil.

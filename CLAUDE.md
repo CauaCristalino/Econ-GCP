@@ -6,8 +6,9 @@ antes de começar uma tarefa.
 ## O projeto
 
 Pipeline batch diário de indicadores econômicos do BCB (API SGS) no Google Cloud,
-só no nível gratuito (Always Free). Hoje existem a ingestão em Python (`ingestion/`) e o projeto dbt (`transform/`, com a fonte
-bronze, o staging e o mart mensal); Terraform, Cloud Run e o dashboard ainda não existem.
+só no nível gratuito (Always Free). Hoje existem a ingestão em Python (`ingestion/`, com o `Dockerfile` do Cloud Run Job) e o projeto
+dbt (`transform/`, com a fonte bronze, o staging e o mart mensal); Terraform, Cloud Run e o
+dashboard ainda não existem.
 
 ## Comandos
 
@@ -72,6 +73,22 @@ Opções:
   Sem bucket, grava só local.
 
 O processo sai com código 1 se alguma série falhar.
+
+### Rodar a ingestão no Docker
+
+A partir da raiz (o contexto do build é `ingestion/`):
+
+```bash
+docker build -t ingestao ingestion
+```
+
+```bash
+docker run --rm ingestao
+```
+
+Sem bucket, grava em `/tmp/data/raw` dentro do container. Para o bucket e a bronze, monte as
+credenciais e passe `GOOGLE_APPLICATION_CREDENTIALS`, `GOOGLE_CLOUD_PROJECT` e `BUCKET_RAW`
+(comando completo no README).
 
 ### Rodar o dbt
 
