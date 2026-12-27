@@ -40,9 +40,23 @@ Cloud Run Job disparado pelo Cloud Scheduler.
 | Testes | `pytest`, `responses`, `unittest.mock` |
 | Qualidade | `ruff` (lint e formatação), `mypy --strict` |
 | CI | GitHub Actions |
-| Planejado | dbt, Cloud Run, Cloud Scheduler, Terraform, Looker Studio |
+| Transformação | dbt Core com `dbt-bigquery` (projeto em `transform/`, ainda sem modelos) |
+| Planejado | Cloud Run, Cloud Scheduler, Terraform, Looker Studio |
 
-As versões estão em `ingestion/requirements*.txt` e a configuração das ferramentas, no `pyproject.toml`.
+As versões estão em `ingestion/requirements*.txt` e `transform/requirements.txt`; a configuração
+das ferramentas, no `pyproject.toml`.
+
+### Perfil do dbt (`transform/profiles.yml`)
+
+- `method: oauth`: o dbt usa as Application Default Credentials, como a ingestão. Não há chave
+  JSON, por isso o perfil fica versionado.
+- `project: br-econ-pipeline` e `location: us-central1`: os datasets criados pelo dbt ficam na
+  região da bronze, porque o BigQuery não junta tabelas de regiões diferentes numa consulta.
+- `dataset: silver`: dataset padrão dos modelos.
+- `maximum_bytes_billed: 1000000000`: uma consulta que leria mais de 1 GB é recusada em vez de
+  cobrada.
+- O dbt-core fica fixado em `transform/requirements.txt` porque o dbt-bigquery aceita versões
+  beta do dbt-core.
 
 ## 3. Modelo de dados
 

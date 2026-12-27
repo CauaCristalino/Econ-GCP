@@ -1,0 +1,28 @@
+# Projeto dbt que transforma a bronze (bronze.bcb_series_raw) nas camadas silver e gold.
+name: econ_gcp
+version: "1.0.0"
+config-version: 2
+
+# Nome do perfil em profiles.yml (nesta mesma pasta).
+profile: econ_gcp
+
+model-paths: ["models"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+
+clean-targets:
+  - target
+  - dbt_packages
+
+models:
+  econ_gcp:
+    # silver: tipagem e deduplicação da bronze.
+    staging:
+      +materialized: view
+    # gold: métricas prontas para o dashboard.
+    marts:
+      +materialized: table
+
+flags:
+  # Não enviar estatísticas de uso anônimas para a dbt Labs.
+  send_anonymous_usage_stats: false
