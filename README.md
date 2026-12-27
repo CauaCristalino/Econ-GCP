@@ -218,6 +218,10 @@ gcloud iam service-accounts create ingestao-run `
 
 $conta = "ingestao-run@br-econ-pipeline.iam.gserviceaccount.com"
 
+# Uma conta de serviço nova leva até 1 minuto para valer em todos os serviços do GCP: dar a
+# permissão logo em seguida pode falhar com "Service account ... does not exist".
+Start-Sleep -Seconds 60
+
 # Ler e gravar objetos só no bucket do lake.
 gcloud storage buckets add-iam-policy-binding gs://br-econ-pipeline-raw `
   --member="serviceAccount:$conta" `
@@ -233,6 +237,9 @@ gcloud projects add-iam-policy-binding br-econ-pipeline `
 bq query --use_legacy_sql=false --location=us-central1 `
   "GRANT ``roles/bigquery.dataEditor`` ON SCHEMA ``br-econ-pipeline.bronze`` TO 'serviceAccount:$conta'"
 ```
+
+Rode os comandos acima um de cada vez e confira se cada um terminou sem `ERROR`. Se uma
+permissão falhar com "does not exist", espere mais um minuto e repita só aquele comando.
 
 No PowerShell, a crase dupla (` `` `) vira uma crase só dentro das aspas, que é como o BigQuery
 escreve nomes com hífen.
@@ -254,12 +261,13 @@ gcloud run jobs create ingestao `
 gcloud run jobs execute ingestao --region=us-central1 --wait
 ```
 
-O `execute --wait` termina com `Execution [ingestao-xxxxx] has successfully completed.` Os logs
-ficam no console (Cloud Run > Jobs > ingestao > Logs) ou em:
+O `execute --wait` termina com `Execution [ingestao-xxxxx] has successfully completed.` Se
+terminar com `The execution failed`, os erros da execução aparecem com o comando abaixo (o mais
+recente primeiro); os logs também ficam no console (Cloud Run > Jobs > ingestao > Logs):
 
 ```powershell
-gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=ingestao" `
-  --limit=20 --format="value(jsonPayload.message)"
+gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=ingestao AND severity>=WARNING" `
+  --limit=10 --format="value(jsonPayload.message,jsonPayload.exception)"
 ```
 
 Depois de publicar uma imagem nova, o job precisa ser apontado para ela de novo, porque ele guarda
