@@ -133,7 +133,8 @@ dbt docs serve
 - **Autor dos commits:** `CauaCristalino`, com o e-mail noreply do GitHub; nunca o e-mail pessoal.
 - **`git add` só de arquivos específicos.** Nunca `git add -A` ou `git add .`
   (a `.venv` já foi versionada por engano assim).
-- **Antes de abrir o PR,** rode as 4 checagens localmente.
+- **Antes de abrir o PR,** rode as 4 checagens localmente. Se mexer em `transform/`, rode também
+  `dbt build` (o CI só roda o `dbt parse`, sem acesso ao GCP).
 - **Todo comportamento novo vem com teste.** Rede, disco e nuvem sempre simulados nos testes.
 - **Nunca versionar dados nem segredos** (`data/`, `.env`, chaves JSON). Segredos ficam nos secrets
   do GitHub ou no Secret Manager.
