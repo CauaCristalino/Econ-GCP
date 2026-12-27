@@ -47,7 +47,7 @@ Itens marcados como *a definir* ainda dependem de uma decisão.
 6. ✅ Validar o dbt no CI sem acesso ao GCP (`dbt --warn-error parse`, workflow `dbt.yml`).
    O `dbt build` no CI fica para a Fase 5, junto com a Workload Identity Federation.
 
-## Fase 4: Execução diária na nuvem 🔄
+## Fase 4: Execução diária na nuvem ✅
 
 1. ✅ `Dockerfile` da ingestão (`ingestion/Dockerfile`), sem root e no fuso de Brasília, com o
    workflow `docker.yml` construindo a imagem em todo PR que mexe em `ingestion/`.
@@ -67,7 +67,10 @@ Itens marcados como *a definir* ainda dependem de uma decisão.
    `dbt-github` pela Workload Identity Federation. A imagem do Cloud Run com o dbt ficaria com
    299 MB comprimida, e duas versões passariam dos 0,5 GB grátis do Artifact Registry.
    Verificação: rodar o workflow à mão (`workflow_dispatch`) e ver o `dbt build` verde.
-6. ⬜ Alerta de falha da execução (canal *a definir*).
+6. ✅ Alerta de falha por e-mail do GitHub: o `dbt-diario` confere antes do dbt se a execução
+   mais recente do dia no Cloud Run deu certo (`src/conferencia.py`) e falha se ela falhou, não
+   terminou ou nem rodou. Sem alerta do Cloud Monitoring, que passa a ser cobrado a partir de
+   setembro de 2027. Verificação: testes em `test_conferencia.py` e o workflow rodado à mão.
 
 ## Fase 5: Terraform e deploy ⬜
 
