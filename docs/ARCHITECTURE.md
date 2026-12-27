@@ -122,8 +122,7 @@ vinha nas duas pontas de uma emenda. `_filtrar_e_deduplicar` mantém um registro
 - O bucket vem da opção `--bucket` ou da variável de ambiente `BUCKET_RAW`. Sem nenhum dos dois,
   o `main()` nem cria o cliente, e a ingestão grava só no disco local.
 - O `main()` monta um `DestinoGcs` (cliente e bucket juntos) e o repassa ao `executar`.
-- O upload vem antes da gravação local. Como a "última data carregada" é lida do disco, um upload
-  que falha não deixa arquivo local, e a próxima execução pede o mesmo período de novo.
+- O upload vem antes da gravação local: um upload que falha não deixa arquivo local para trás.
 - Uma falha de gravação (`GoogleAPIError` ou `OSError`) conta como falha só daquela série.
 
 ### BigQuery
@@ -136,6 +135,12 @@ vinha nas duas pontas de uma emenda. `_filtrar_e_deduplicar` mantém um registro
 - Sem nenhum upload na execução, não há carga (o curinga não acharia arquivo).
 - Uma falha na carga conta 1 falha. O bruto continua no lake e no disco; rodar de novo no
   mesmo dia refaz o upload e a carga.
+- Antes de extrair, `ultimas_datas_carregadas` consulta a maior `data` de cada série na bronze,
+  só nas partições anteriores a hoje (parâmetro `@antes_de`). Tabela inexistente vale como
+  "nada carregado"; série ausente faz a carga histórica. Se a consulta falhar, a execução para
+  com 1 falha, sem chamar a API.
+- Como a última data vem da bronze, uma série cujo upload ou carga falhou não avança, e a
+  execução seguinte pede o período de novo. Sem bucket, a última data vem do disco local.
 - O projeto do job vem das credenciais (`gcloud config set project`); a região vem do dataset.
 - Jobs de carga a partir do GCS não são cobrados.
 - Recursos criados no console, ainda fora do Terraform: projeto `br-econ-pipeline`, bucket

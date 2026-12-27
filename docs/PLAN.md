@@ -19,7 +19,7 @@ Itens marcados como *a definir* ainda dependem de uma decisão.
 - ✅ Logs JSON e falha isolada por série.
 - ✅ CI (`qualidade`), Conventional Commits e revisão por IA.
 
-## Fase 2: Data lake e bronze 🔄
+## Fase 2: Data lake e bronze ✅
 
 - ✅ Bucket e dataset `bronze` em `us-central1` (feito no console, fora do código).
 - ✅ `load_gcs.py`: caminho do objeto, NDJSON e upload, com 4 testes (PR 7).
@@ -31,14 +31,9 @@ Itens marcados como *a definir* ainda dependem de uma decisão.
 - ✅ `load_bq.py`: tabela `bronze.bcb_series_raw` particionada por dia de ingestão, com
   WRITE_TRUNCATE na partição do dia e um job por execução.
 - ✅ `load_bq` ligado ao `main.py`, depois dos uploads; falha na carga conta 1 falha.
-
-Próximos passos:
-
-1. ⬜ **Verificação manual da bronze:** rodar duas vezes no mesmo dia e conferir com uma consulta
-   que o número de linhas da partição não muda.
-2. ⬜ **Última data carregada a partir da nuvem** (GCS ou BigQuery, *a definir*).
-   Teste: com objetos simulados, a partição de hoje é ignorada, como no local.
-3. ⬜ **Atualizar o README e a `docs/ARCHITECTURE.md`** com a Fase 2 concluída.
+- ✅ Idempotência conferida no BigQuery: rodar duas vezes no mesmo dia manteve 17.280 linhas.
+- ✅ Com BigQuery, a última data carregada vem da bronze (partição de hoje fora), o que permite
+  rodar num container sem estado.
 
 ## Fase 3: dbt ⬜
 
@@ -76,15 +71,13 @@ Próximos passos:
 
 Encontrados na análise do código; ainda não corrigidos.
 
-- Se a carga da bronze falhar e ninguém rodar de novo no mesmo dia, a partição daquele dia fica
-  vazia no BigQuery, embora o dado esteja no lake. Ainda não há opção para recarregar um dia.
 - O bruto local é uma lista JSON e o do GCS é NDJSON; a função `salvar_bruto` existe nos dois
   formatos com nomes parecidos.
-- `ultima_data_carregada` só lê o disco local; num container efêmero, toda execução faria a carga
-  histórica completa.
-- Um arquivo local corrompido ou com nome de partição inválido faz `ultima_data_carregada`
-  lançar `ValueError`, que o `executar` não captura: a execução inteira para, em vez de falhar só
-  aquela série. Não há teste desse caso.
+- Com bucket, o bruto local é só uma cópia; ainda é gravado mesmo sem ser lido. Falta decidir se
+  ele continua existindo no Cloud Run.
+- Sem bucket, um arquivo local corrompido ou com nome de partição inválido faz
+  `ultima_data_carregada` lançar `ValueError`, que o `executar` não captura: a execução inteira
+  para, em vez de falhar só aquela série. Não há teste desse caso.
 - Os testes de `local_store` estão em `test_main.py`; não existe `test_local_store.py`.
 - `Serie.periodicidade` não é usada pelo código.
 - `.github/scripts/gemini_review.py` não tem testes e não passa pelo `mypy` do CI.

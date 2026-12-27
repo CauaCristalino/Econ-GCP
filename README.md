@@ -12,7 +12,7 @@ Fonte: API SGS do Banco Central → data lake no Cloud Storage → BigQuery
 | --- | --- | --- |
 | 0 | Projeto GCP, alerta de orçamento, APIs | feita |
 | 1 | Ingestão local em Python (incremental, retry, testada) | feita |
-| 2 | Data lake no GCS e camada bronze no BigQuery | em andamento (GCS e bronze ligados; falta ler a última data da nuvem) |
+| 2 | Data lake no GCS e camada bronze no BigQuery | feita |
 | 3 | dbt: staging, marts, testes e docs | pendente |
 | 4 | Container, Cloud Run Job e Cloud Scheduler | pendente |
 | 5 | Terraform e GitHub Actions | pendente |
@@ -129,13 +129,16 @@ Sem bucket, a ingestão grava só no disco local e não precisa de credenciais.
   A tipagem acontece no dbt, e o original sempre pode ser reprocessado.
 - **Falha isolada:** se uma série falha, as outras são carregadas e o processo termina com código 1.
 
-## Decisões da Fase 2 (até aqui)
+## Decisões da Fase 2
 
 - **NDJSON no lake:** o BigQuery não carrega uma lista JSON, então cada linha do arquivo no bucket
   é um objeto, com `codigo_serie` em cada linha.
-- **Primeiro o bucket, depois o disco local:** a "última data carregada" ainda é lida do disco.
-  Se o upload falhar, o arquivo local não é gravado, a série conta como falha e a próxima
-  execução pede o mesmo período de novo, sem deixar buraco no lake.
+- **A última data carregada vem da bronze:** com bucket, a ingestão consulta o maior `data` de
+  cada série no BigQuery, sem a partição de hoje. Assim ela roda num container sem estado, e se
+  um upload ou a carga de um dia falharem, a data não avança e a execução seguinte pede o período
+  de novo: o buraco se corrige sozinho. Sem bucket, a última data continua vindo do disco local.
+- **Primeiro o bucket, depois o disco local:** sem bucket, o disco é a fonte da última data, e
+  um upload que falha não deixa arquivo local para trás.
 - **Mesmo layout particionado** do armazenamento local (`bcb/serie=<codigo>/ingestion_date=...`),
   e o objeto do dia é sobrescrito, o que mantém a carga idempotente.
 - **Bronze particionada por dia de ingestão:** cada execução substitui só a partição do dia
