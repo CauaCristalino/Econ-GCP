@@ -1,4 +1,18 @@
-# Econ-GCP: indicadores econômicos do Brasil no Google Cloud
+# 📊 Econ-GCP: indicadores econômicos do Brasil no Google Cloud
+
+![Cloud Run Jobs](https://img.shields.io/badge/Cloud%20Run-Jobs-4285F4?logo=googlecloud&logoColor=white)
+![Cloud Scheduler diário](https://img.shields.io/badge/Cloud%20Scheduler-di%C3%A1rio-4285F4?logo=googlecloud&logoColor=white)
+![Cloud Storage data lake](https://img.shields.io/badge/Cloud%20Storage-data%20lake-4285F4?logo=googlecloud&logoColor=white)
+![BigQuery bronze · silver · gold](https://img.shields.io/badge/BigQuery-bronze%20%C2%B7%20silver%20%C2%B7%20gold-4285F4?logo=googlebigquery&logoColor=white)
+![Artifact Registry imagens](https://img.shields.io/badge/Artifact%20Registry-imagens-4285F4?logo=googlecloud&logoColor=white)
+
+![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![dbt 1.12](https://img.shields.io/badge/dbt-1.12-FF694B?logo=dbt&logoColor=white)
+![Docker container](https://img.shields.io/badge/Docker-container-2496ED?logo=docker&logoColor=white)
+![Terraform IaC](https://img.shields.io/badge/Terraform-IaC-7B42BC?logo=terraform&logoColor=white)
+![GitHub Actions CI/CD](https://img.shields.io/badge/GitHub%20Actions-CI%2FCD-2088FF?logo=githubactions&logoColor=white)
+![Data Studio Dashboard](https://img.shields.io/badge/Data%20Studio-Dashboard-669DF6?logo=looker&logoColor=white)
+![Status Concluído](https://img.shields.io/badge/Status-Conclu%C3%ADdo-4C1)
 
 [![CI](https://github.com/CauaCristalino/Econ-GCP/actions/workflows/ci.yml/badge.svg)](https://github.com/CauaCristalino/Econ-GCP/actions/workflows/ci.yml)
 [![dbt diário](https://github.com/CauaCristalino/Econ-GCP/actions/workflows/dbt-diario.yml/badge.svg)](https://github.com/CauaCristalino/Econ-GCP/actions/workflows/dbt-diario.yml)
