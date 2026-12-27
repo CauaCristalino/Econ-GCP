@@ -6,9 +6,9 @@ antes de começar uma tarefa.
 ## O projeto
 
 Pipeline batch diário de indicadores econômicos do BCB (API SGS) no Google Cloud,
-só no nível gratuito (Always Free). Hoje existem a ingestão em Python (`ingestion/`, com o `Dockerfile` do Cloud Run Job) e o projeto
-dbt (`transform/`, com a fonte bronze, o staging e o mart mensal); Terraform, Cloud Run e o
-dashboard ainda não existem.
+só no nível gratuito (Always Free). Hoje existem a ingestão em Python (`ingestion/`, com o `Dockerfile` do Cloud Run Job), o projeto
+dbt (`transform/`, com a fonte bronze, o staging e o mart mensal) e o Terraform de todos os
+recursos do GCP (`infra/`); o dashboard ainda não existe.
 
 ## Comandos
 
@@ -94,14 +94,14 @@ credenciais e passe `GOOGLE_APPLICATION_CREDENTIALS`, `GOOGLE_CLOUD_PROJECT` e `
 
 Repositório Docker `pipeline` no Artifact Registry (`us-central1`), imagem
 `us-central1-docker.pkg.dev/br-econ-pipeline/pipeline/ingestao`, com tags do commit e `latest`.
-A preparação do repositório e o envio estão no README ("Como publicar a imagem"). O build do envio
+O repositório está em `infra/artifact_registry.tf`; o envio, no README ("Como publicar a imagem"). O build do envio
 usa `--platform linux/amd64 --provenance=false`.
 
 ### Rodar no Cloud Run
 
 Cloud Run Job `ingestao` em `us-central1`, com a conta de serviço
 `ingestao-run@br-econ-pipeline.iam.gserviceaccount.com` e `BUCKET_RAW=br-econ-pipeline-raw`.
-A criação está no README ("Como rodar a ingestão no Cloud Run"). Para rodar e esperar:
+O job está em `infra/cloud_run.tf`. Para rodar e esperar:
 
 ```bash
 gcloud run jobs execute ingestao --region=us-central1 --wait
@@ -110,15 +110,13 @@ gcloud run jobs execute ingestao --region=us-central1 --wait
 ### Agendamento
 
 Cloud Scheduler `ingestao-diaria` em `us-central1`, `0 9 * * *` no fuso `America/Sao_Paulo`, com a
-conta `agendador-ingestao`, que só tem `roles/run.invoker` no job `ingestao`. Criação no README
-("Como agendar a execução diária").
+conta `agendador-ingestao`, que só tem `roles/run.invoker` no job `ingestao` (`infra/scheduler.tf`).
 
 ### dbt diário
 
 O workflow `dbt-diario.yml` roda `dbt source freshness` e `dbt build` às 12h30 UTC (9h30 de
 Brasília) e à mão (`workflow_dispatch`), com a conta `dbt-github` pela Workload Identity
-Federation (pool `github`, provedor `github-actions`, só este repositório no `main`). Configuração
-no README ("Como o dbt roda todo dia").
+Federation (pool `github`, provedor `github-actions`, só este repositório no `main`), em `infra/github.tf`.
 
 Antes do dbt, o workflow roda o aviso de falha: `src/conferencia.py` lê as execuções do job
 `ingestao` e sai com 1 se a de hoje (fuso de Brasília) falhou, não terminou ou nem rodou. Para
@@ -127,6 +125,30 @@ testar à mão (a partir de `ingestion/`):
 ```bash
 gcloud run jobs executions list --job=ingestao --region=us-central1 --limit=10 --format=json | python -m src.conferencia
 ```
+
+### Terraform (`infra/`)
+
+Requer o Terraform (`winget install --id Hashicorp.Terraform -e`). O estado fica no bucket
+`br-econ-pipeline-tfstate`; a preparação de uma vez só está no README ("Como gerenciar a
+infraestrutura"). A partir de `infra/`:
+
+```bash
+terraform fmt -recursive
+```
+
+```bash
+terraform init
+```
+
+```bash
+terraform plan -out=tfplan
+```
+
+```bash
+terraform apply tfplan
+```
+
+Sem credenciais (como no CI): `terraform init -backend=false` e `terraform validate`.
 
 ### Rodar o dbt
 
@@ -193,6 +215,8 @@ dbt docs serve
 - **Todo comportamento novo vem com teste.** Rede, disco e nuvem sempre simulados nos testes.
 - **Nunca versionar dados nem segredos** (`data/`, `.env`, chaves JSON). Segredos ficam nos secrets
   do GitHub ou no Secret Manager.
+- **Recursos do GCP só pelo Terraform** (`infra/`), nunca criados ou alterados à mão pelo `gcloud`.
+  Um `plan` que destrói ou recria um bucket ou um dataset nunca é aplicado.
 - **Custo zero:** recursos do GCP só dentro do Always Free, na região `us-central1`.
   Não crie nada que gere cobrança sem confirmar antes.
 - **A revisão do Gemini é consultiva**, não é obrigatória para o merge.

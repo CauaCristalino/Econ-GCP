@@ -20,6 +20,9 @@ credentials*.json
 *.tfstate
 *.tfstate.*
 *.tfvars
+*.tfplan
+tfplan
+crash.log
 
 # dbt
 transform/target/

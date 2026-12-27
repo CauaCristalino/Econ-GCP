@@ -53,9 +53,8 @@ Itens marcados como *a definir* ainda dependem de uma decisão.
    workflow `docker.yml` construindo a imagem em todo PR que mexe em `ingestion/`.
    Verificação: `docker build` e `docker run` locais.
 2. ✅ Imagem no Artifact Registry: repositório Docker `pipeline` em `us-central1`, sem varredura
-   de vulnerabilidades (cobrada por imagem) e com a política de limpeza
-   `deploy/limpeza-artifact-registry.json` (mantém as 2 versões mais recentes). Envio manual
-   até a Fase 5. Verificação: `gcloud artifacts docker images list` mostra a imagem.
+   de vulnerabilidades (cobrada por imagem) e com a política de limpeza que mantém as 2 versões
+   mais recentes (hoje em `infra/artifact_registry.tf`). Envio manual até a Fase 5. Verificação: `gcloud artifacts docker images list` mostra a imagem.
 3. ✅ Cloud Run Job `ingestao` (1 vCPU, 512 MiB, 1 nova tentativa, limite de 15 min) com a conta
    de serviço `ingestao-run`, que só escreve no bucket do lake e no dataset `bronze`.
    Verificação: `gcloud run jobs execute ingestao --wait` termina com sucesso e a bronze ganha a
@@ -72,15 +71,22 @@ Itens marcados como *a definir* ainda dependem de uma decisão.
    terminou ou nem rodou. Sem alerta do Cloud Monitoring, que passa a ser cobrado a partir de
    setembro de 2027. Verificação: testes em `test_conferencia.py` e o workflow rodado à mão.
 
-## Fase 5: Terraform e deploy ⬜
+## Fase 5: Terraform e deploy 🔄
 
-1. ⬜ Criar `infra/` com o provider e o backend do estado (local do estado *a definir*).
-2. ⬜ Importar os recursos criados à mão (bucket, dataset) com `terraform import`.
-3. ⬜ Declarar Cloud Run, Scheduler, Artifact Registry e contas de serviço.
-4. ⬜ Workflow de deploy no GitHub Actions com Workload Identity Federation (o pool `github` e o
-   provedor `github-actions` já existem desde o passo 4.5; o deploy precisa de outra conta).
-5. ⬜ `terraform plan` em PR e `apply` no merge.
-6. ⬜ `dbt build` no CI com a Workload Identity Federation, em datasets de CI separados para o PR
+1. ✅ `infra/` com o provider `hashicorp/google` 8.12 e o estado no bucket
+   `br-econ-pipeline-tfstate` (versionado, criado à mão porque o Terraform precisa dele para
+   começar). Workflow `terraform.yml` com `fmt` e `validate` em todo PR que mexe em `infra/`.
+2. 🔄 Todos os recursos criados à mão declarados e importados com blocos `import`: buckets,
+   datasets, Artifact Registry (com a política de limpeza, que sai de `deploy/`), contas de serviço
+   e permissões, Cloud Run Job, Cloud Scheduler e a Workload Identity Federation. Os buckets e os
+   datasets não podem ser apagados pelo Terraform. Verificação: o `terraform plan` não mostra
+   nada a destruir nem a recriar, e depois do `apply` responde `No changes`.
+3. ⬜ Workflow de deploy no GitHub Actions com Workload Identity Federation: `terraform plan` em PR
+   (conta só de leitura) e `apply` no merge (outra conta), com o provedor aceitando tokens de PR
+   e cada conta presa ao tipo de evento.
+4. ⬜ Deploy automático da imagem no merge: build, envio ao Artifact Registry e
+   `gcloud run jobs update` com a tag do commit, por uma conta que só faz isso.
+5. ⬜ `dbt build` no CI com a Workload Identity Federation, em datasets de CI separados para o PR
    não sobrescrever `silver` e `gold`.
 
 ## Fase 6: Dashboard e portfólio ⬜
