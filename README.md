@@ -300,6 +300,9 @@ gcloud iam service-accounts create agendador-ingestao `
 
 $agendador = "agendador-ingestao@br-econ-pipeline.iam.gserviceaccount.com"
 
+# Como na conta da ingestão: espera a conta nova valer antes de dar a permissão.
+Start-Sleep -Seconds 60
+
 gcloud run jobs add-iam-policy-binding ingestao `
   --region=us-central1 `
   --member="serviceAccount:$agendador" `
