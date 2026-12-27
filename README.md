@@ -3,51 +3,33 @@
 [![CI](https://github.com/CauaCristalino/Econ-GCP/actions/workflows/ci.yml/badge.svg)](https://github.com/CauaCristalino/Econ-GCP/actions/workflows/ci.yml)
 [![dbt diário](https://github.com/CauaCristalino/Econ-GCP/actions/workflows/dbt-diario.yml/badge.svg)](https://github.com/CauaCristalino/Econ-GCP/actions/workflows/dbt-diario.yml)
 
-**O problema:** o Banco Central publica a Selic, o IPCA, o IGP-M e o dólar em séries separadas e
-com frequências diferentes: a Selic e o dólar mudam todo dia, o IPCA e o IGP-M saem uma vez por
-mês, como variação do mês. Para responder a uma pergunta simples, como "o juro está ganhando da
-inflação?", alguém precisa baixar cada série, alinhar as datas, acumular a inflação em 12 meses e
-calcular o juro real, de novo a cada mês e com risco de errar no caminho.
-
-**O que este projeto entrega:** um pipeline que faz isso sozinho, todo dia. Ele coleta as séries na
-API do Banco Central, guarda o dado original, trata e testa tudo no BigQuery e entrega uma tabela
-mensal pronta para análise, com um dashboard em cima. Se a coleta ou um teste falha, chega um
-e-mail.
-
-**Para que serve:** acompanhar juros, inflação e câmbio sem trabalho manual. Isso interessa a quem
-trabalha com crédito, investimentos, preços ou contratos (o IGP-M, por exemplo, ainda reajusta
-muitos aluguéis).
-
-### O que os dados mostram
-
-Os números abaixo vêm da camada gold, como aparecem no dashboard em 27/12/2026.
-
-- **Hoje:** Selic de 13,75% ao ano e IPCA de 4,82% em 12 meses (novembro de 2026), o que dá um
-  juro real de 8,52% ao ano. A última cotação
-  do dólar, de dezembro de 2026, é R$ 5,68.
-- **Juro abaixo da inflação:** o juro real ficou negativo entre 2020 e 2021, quando a Selic chegou
-  a 2% e a inflação subiu. Nesse período, a inflação corroía o rendimento de quem aplicava em
-  renda fixa.
-- **IGP-M x IPCA:** em 2020 e 2021, o IGP-M em 12 meses passou de 35%, enquanto o IPCA ficou na
-  casa dos 10%. O IGP-M pesa mais os preços no atacado, que andam com o dólar e as commodities.
-
-### Como funciona, em uma frase
-
-Todo dia, um job em Python no Google Cloud coleta os dados, o dbt modela as camadas bronze, silver e
-gold no BigQuery e o Data Studio mostra o resultado. Tudo é criado por Terraform, entra em produção
-por GitHub Actions e roda **com custo zero**, só no nível gratuito permanente (Always Free).
-
-## Dashboard
-
-O dashboard no Data Studio (antigo Looker Studio) lê a camada gold e responde a quatro perguntas:
-como estão os indicadores hoje, se o Banco Central sobe os juros quando a inflação sobe, quando o
-juro ficou abaixo da inflação e por que o IGP-M, o índice dos aluguéis, disparou em 2020 e 2021.
+O Banco Central publica juros, inflação e dólar em séries separadas, com frequências diferentes.
+Este projeto coleta, confere e junta esses dados todo dia, sozinho, e mostra num dashboard se o
+juro está ganhando da inflação. Serve a quem acompanha crédito, investimentos, preços ou contratos,
+sem baixar e cruzar planilhas à mão.
 
 **[Abrir o dashboard](https://datastudio.google.com/reporting/fded39f9-1ff8-49a7-9db1-ba31c411dc3b)**
 
 ![Dashboard com os indicadores atuais e as séries de juros, inflação e dólar desde 2000](docs/img/dashboard.png)
 
-Como ele foi montado: [`docs/DASHBOARD.md`](docs/DASHBOARD.md).
+## O que os dados mostram
+
+- **Juro abaixo da inflação:** o juro real ficou negativo entre 2020 e 2021, quando a Selic chegou
+  a 2% e a inflação subiu. Nesse período, a inflação corroía o rendimento da renda fixa.
+- **IGP-M x IPCA:** em 2020 e 2021, o IGP-M em 12 meses passou de 35%, enquanto o IPCA ficou na
+  casa dos 10%. O IGP-M pesa mais os preços no atacado, que andam com o dólar e as commodities, e
+  ainda reajusta muitos aluguéis.
+
+O dashboard lê a camada gold e mostra os valores atuais de cada indicador. Como ele foi montado:
+[`docs/DASHBOARD.md`](docs/DASHBOARD.md).
+
+## Como funciona
+
+Todo dia, um job em Python no Google Cloud coleta as séries na API do Banco Central e guarda o dado
+original; o dbt trata e testa as camadas bronze, silver e gold no BigQuery, e o Data Studio mostra
+o resultado. Se a coleta ou um teste falha, chega um e-mail. Tudo é criado por Terraform, entra em
+produção por GitHub Actions e roda **com custo zero**, só no nível gratuito permanente (Always
+Free).
 
 ## Arquitetura
 
