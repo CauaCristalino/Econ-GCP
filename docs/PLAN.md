@@ -35,7 +35,7 @@ Itens marcados como *a definir* ainda dependem de uma decisão.
 - ✅ Com BigQuery, a última data carregada vem da bronze (partição de hoje fora), o que permite
   rodar num container sem estado.
 
-## Fase 3: dbt 🔄
+## Fase 3: dbt ✅
 
 1. ✅ Criar o projeto em `transform/` com o perfil do BigQuery. Verificação: `dbt debug`.
 2. ✅ Declarar a fonte bronze (`sources.yml`) com teste de frescor.
@@ -44,7 +44,8 @@ Itens marcados como *a definir* ainda dependem de uma decisão.
 4. ✅ Marts (gold): `mart_indicadores_mensais`, com Selic, IPCA e IGP-M no mês e em 12 meses,
    juro real ex-post e dólar médio e de fim de mês.
 5. ✅ Gerar a documentação (`dbt docs generate`), com as descrições gravadas no BigQuery.
-6. ⬜ Rodar `dbt build` no CI (acesso do CI ao GCP *a definir*).
+6. ✅ Validar o dbt no CI sem acesso ao GCP (`dbt --warn-error parse`, workflow `dbt.yml`).
+   O `dbt build` no CI fica para a Fase 5, junto com a Workload Identity Federation.
 
 ## Fase 4: Execução diária na nuvem ⬜
 
@@ -62,6 +63,8 @@ Itens marcados como *a definir* ainda dependem de uma decisão.
 3. ⬜ Declarar Cloud Run, Scheduler, Artifact Registry e contas de serviço.
 4. ⬜ Workflow de deploy no GitHub Actions com Workload Identity Federation.
 5. ⬜ `terraform plan` em PR e `apply` no merge.
+6. ⬜ `dbt build` no CI com a Workload Identity Federation, em datasets de CI separados para o PR
+   não sobrescrever `silver` e `gold`.
 
 ## Fase 6: Dashboard e portfólio ⬜
 

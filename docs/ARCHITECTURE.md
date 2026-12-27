@@ -218,7 +218,13 @@ vinha nas duas pontas de uma emenda. `_filtrar_e_deduplicar` mantém um registro
 | --- | --- | --- | --- |
 | `ci.yml` | `qualidade` | todo PR e push no `main` | obrigatório |
 | `commits.yml` | `conventional-commits` | todo PR | obrigatório |
+| `dbt.yml` | `dbt-parse` | todo PR e push no `main` | não obrigatório (ainda) |
 | `gemini-review.yml` | `review` | PR aberto ou pronto para revisão; comentário `@gemini-cli /review` de quem tem acesso de escrita | consultivo |
+
+O `dbt-parse` roda `dbt --warn-error parse`, que confere os YAML, o Jinja e as referências entre
+modelos sem conexão com o BigQuery (o `dbt compile` precisa de credenciais). Ele não pega erro de
+SQL do BigQuery, coluna inexistente nem teste que falha nos dados: isso só aparece no `dbt build`,
+que no CI depende da Workload Identity Federation da Fase 5.
 
 A revisão do Gemini usa uma única chamada à API por PR, para caber na cota gratuita, que é
 contada por requisição. A chave fica no secret `GEMINI_API_KEY` e o modelo, na variável

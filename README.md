@@ -13,7 +13,7 @@ Fonte: API SGS do Banco Central → data lake no Cloud Storage → BigQuery
 | 0 | Projeto GCP, alerta de orçamento, APIs | feita |
 | 1 | Ingestão local em Python (incremental, retry, testada) | feita |
 | 2 | Data lake no GCS e camada bronze no BigQuery | feita |
-| 3 | dbt: staging, marts, testes e docs | em andamento (silver, gold e docs prontos; falta o dbt no CI) |
+| 3 | dbt: staging, marts, testes e docs | feita |
 | 4 | Container, Cloud Run Job e Cloud Scheduler | pendente |
 | 5 | Terraform e GitHub Actions | pendente |
 | 6 | Dashboard e README de portfólio | pendente |
@@ -36,6 +36,7 @@ O passo a passo detalhado está em [`docs/PLAN.md`](docs/PLAN.md).
 └── workflows/
     ├── ci.yml                # lint, formatação, tipos e testes em todo PR
     ├── commits.yml           # mensagens no padrão Conventional Commits
+    ├── dbt.yml               # valida o projeto dbt (dbt parse, sem GCP)
     └── gemini-review.yml     # revisão automática por IA (consultiva)
 docs/                         # arquitetura e plano
 ingestion/
