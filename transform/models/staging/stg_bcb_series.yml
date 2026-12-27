@@ -1,0 +1,24 @@
+version: 2
+
+models:
+  - name: stg_bcb_series
+    description: >
+      Séries do SGS tipadas e sem duplicatas: um registro por série e data, vindo da partição
+      de ingestão mais recente da bronze.
+    columns:
+      - name: codigo_serie
+        description: Código da série no SGS (ver `ingestion/src/config.py`).
+        data_tests:
+          - not_null
+      - name: data
+        description: Data do dado. NULL indica texto fora do formato `dd/MM/aaaa` na bronze.
+        data_tests:
+          - not_null
+      - name: valor
+        description: Valor do dado. NULL indica texto que não é número na bronze.
+        data_tests:
+          - not_null
+      - name: data_ingestao
+        description: Dia da ingestão (partição da bronze) de onde veio o registro.
+        data_tests:
+          - not_null

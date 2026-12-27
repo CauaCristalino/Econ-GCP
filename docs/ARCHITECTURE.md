@@ -40,7 +40,7 @@ Cloud Run Job disparado pelo Cloud Scheduler.
 | Testes | `pytest`, `responses`, `unittest.mock` |
 | Qualidade | `ruff` (lint e formatação), `mypy --strict` |
 | CI | GitHub Actions |
-| Transformação | dbt Core com `dbt-bigquery` (projeto em `transform/`, com a fonte bronze e ainda sem modelos) |
+| Transformação | dbt Core com `dbt-bigquery` (projeto em `transform/`: fonte bronze e staging) |
 | Planejado | Cloud Run, Cloud Scheduler, Terraform, Looker Studio |
 
 As versões estão em `ingestion/requirements*.txt` e `transform/requirements.txt`; a configuração
@@ -116,6 +116,24 @@ No dbt, a tabela é a fonte `bronze.bcb_series_raw` (`transform/models/staging/s
   Consultar só a pseudocoluna não lê bytes da tabela.
 - **Testes de coluna:** `not_null` em `codigo_serie`, `data` e `valor`, e `accepted_values` em
   `codigo_serie` com os 4 códigos do `config.py`. Uma série nova precisa entrar nos dois lugares.
+
+### Silver: `silver.stg_bcb_series` (view)
+
+| Coluna | Tipo | Origem |
+| --- | --- | --- |
+| `codigo_serie` | INT64 | bronze |
+| `data` | DATE | `SAFE.PARSE_DATE('%d/%m/%Y', data)` |
+| `valor` | NUMERIC | `SAFE_CAST(valor AS NUMERIC)` |
+| `data_ingestao` | DATE | `_PARTITIONDATE` da partição de onde veio o registro |
+
+- **Deduplicação:** `QUALIFY ROW_NUMBER()` por série e data, ficando a partição mais recente.
+  Se o BCB revisar um valor, a última ingestão vale.
+- **Conversão segura:** um texto fora do formato vira NULL em vez de quebrar a consulta, e os
+  testes `not_null` acusam o problema.
+- **Unicidade de série + data:** teste próprio em `transform/tests/`, para não depender do pacote
+  `dbt_utils`.
+- **View:** a bronze é pequena, então ler a bronze a cada consulta custa pouco e o
+  dado fica sempre atual, sem tabela para manter.
 
 ## 4. Integrações
 
