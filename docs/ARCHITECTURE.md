@@ -292,7 +292,7 @@ vinha nas duas pontas de uma emenda. `_filtrar_e_deduplicar` mantém um registro
 | `commits.yml` | `conventional-commits` | todo PR | obrigatório |
 | `dbt.yml` | `dbt-parse` | todo PR e push no `main` | obrigatório |
 | `docker.yml` | `imagem` | PR e push no `main` que mexem em `ingestion/` | não obrigatório |
-| `terraform.yml` | `terraform-validate` | PR e push no `main` que mexem em `infra/` | não obrigatório |
+| `terraform.yml` | `terraform-validate`, `terraform-plan`, `terraform-apply` | PR (validate e plan) e push no `main` (validate e apply) que mexem em `infra/` | não obrigatório |
 | `dbt-diario.yml` | `dbt-build` | todo dia às 12h30 UTC e à mão | não é check de PR |
 | `gemini-review.yml` | `review` | PR aberto ou pronto para revisão; comentário `@gemini-cli /review` de quem tem acesso de escrita | consultivo |
 
@@ -312,9 +312,12 @@ roda no `main`, nunca em PR.
   ingestão do dia terminou; se ela falhar, o `dbt source freshness` avisa com mais de 48 horas sem
   carga e falha com mais de 96.
 - **Workload Identity Federation:** pool `github` e provedor OIDC `github-actions`, que só aceita
-  tokens com `repository_id` deste repositório e `ref` `refs/heads/main`. O token vira a conta
-  `dbt-github` (`roles/iam.workloadIdentityUser` para o `principalSet` do repositório). O
-  provedor e a conta ficam no workflow em texto, porque não são segredos.
+  tokens com o `repository_id` deste repositório. Cada conta de serviço só aceita tokens de uma
+  origem, pelo `sub` do token (`roles/iam.workloadIdentityUser` para um `principal://.../subject/`):
+  `dbt-github` e `terraform-apply` aceitam `repo:CauaCristalino/Econ-GCP:ref:refs/heads/main`
+  (push, agendamento e execução à mão no `main`), e `terraform-plan` aceita
+  `repo:CauaCristalino/Econ-GCP:pull_request`. Assim um PR roda o `plan`, mas não o dbt de
+  produção nem o `apply`. O provedor e a conta ficam no workflow em texto, porque não são segredos.
 - **Conta `dbt-github`:** `roles/bigquery.jobUser` no projeto, `dataViewer` na `bronze`,
   `dataEditor` na `silver` e na `gold` e `roles/run.viewer` só no job `ingestao` (para o aviso de
   falha). Ela não toca no bucket e não dispara o job.
@@ -370,5 +373,14 @@ serviço; as permissões que valem num recurso só ficam junto desse recurso.
   a cada versão nova. O Terraform cuida do resto do job (conta, CPU, memória, variáveis).
 - **APIs com `disable_on_destroy = false`:** tirar uma API do código só para de gerenciá-la, sem
   desligar uma API em uso.
+- **Plan e apply no GitHub Actions (`terraform.yml`):** em PR, `terraform plan -lock=false` com a
+  conta `terraform-plan` (`roles/viewer` e `roles/iam.securityReviewer` no projeto, leitura do
+  bucket do estado). O plan executa o código do PR, então a conta não escreve nada; o
+  `-lock=false` existe porque travar o estado é uma escrita. O plano vai para o resumo da execução,
+  com um aviso para cada recurso apagado ou recriado. No `main`, `plan -out` e `apply` desse mesmo
+  plano com a conta `terraform-apply`, que tem um papel de administrador por serviço de `infra/`
+  (Artifact Registry, BigQuery, Cloud Scheduler, contas de serviço, Workload Identity, IAM do
+  projeto, Cloud Run, Service Usage e Cloud Storage) em vez do `owner`. Ela pode dar permissões,
+  então vale tanto quanto o projeto: por isso só aceita o `main`, que passou pela revisão.
 - **Versões fixas:** Terraform `>= 1.9` e provider `~> 8.12`, com os hashes do provider no
   `.terraform.lock.hcl` para Linux, Windows e macOS. O CI (`terraform.yml`) usa o Terraform 1.17.3.
