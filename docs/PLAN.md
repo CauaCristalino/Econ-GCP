@@ -81,7 +81,7 @@ Itens marcados como *a definir* ainda dependem de uma decisão.
    e permissões, Cloud Run Job, Cloud Scheduler e a Workload Identity Federation. Os buckets e os
    datasets não podem ser apagados pelo Terraform. Verificação: o `terraform plan` não mostra
    nada a destruir nem a recriar, e depois do `apply` responde `No changes`.
-3. 🔄 `terraform plan` em PR (conta `terraform-plan`, só leitura) e `apply` no merge (conta
+3. ✅ `terraform plan` em PR (conta `terraform-plan`, só leitura) e `apply` no merge (conta
    `terraform-apply`) pelo `terraform.yml`, com a Workload Identity Federation. O provedor passa a
    aceitar tokens de PR, e cada conta fica presa a uma origem (o `main` ou um PR) pelo atributo
    `attribute.origem`, calculado do evento e do `ref` do token. Verificação: o `terraform-plan` deste PR roda verde, e o `terraform-apply` do merge
