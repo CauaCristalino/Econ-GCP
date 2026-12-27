@@ -1,7 +1,24 @@
-# Econ-GCP: indicadores econômicos do Brasil no Google Cloud
+# 📊 Econ-GCP: indicadores econômicos do Brasil no Google Cloud
+
+![Cloud Run Jobs](https://img.shields.io/badge/Cloud%20Run-Jobs-4285F4?logo=googlecloud&logoColor=white)
+![Cloud Scheduler diário](https://img.shields.io/badge/Cloud%20Scheduler-di%C3%A1rio-4285F4?logo=googlecloud&logoColor=white)
+![Cloud Storage data lake](https://img.shields.io/badge/Cloud%20Storage-data%20lake-4285F4?logo=googlecloud&logoColor=white)
+![BigQuery bronze · silver · gold](https://img.shields.io/badge/BigQuery-bronze%20%C2%B7%20silver%20%C2%B7%20gold-4285F4?logo=googlebigquery&logoColor=white)
+![Artifact Registry imagens](https://img.shields.io/badge/Artifact%20Registry-imagens-4285F4?logo=googlecloud&logoColor=white)
+
+![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![dbt 1.12](https://img.shields.io/badge/dbt-1.12-FF694B?logo=dbt&logoColor=white)
+![Docker container](https://img.shields.io/badge/Docker-container-2496ED?logo=docker&logoColor=white)
+![Terraform IaC](https://img.shields.io/badge/Terraform-IaC-7B42BC?logo=terraform&logoColor=white)
+![GitHub Actions CI/CD](https://img.shields.io/badge/GitHub%20Actions-CI%2FCD-2088FF?logo=githubactions&logoColor=white)
+![Data Studio Dashboard](https://img.shields.io/badge/Data%20Studio-Dashboard-669DF6?logo=looker&logoColor=white)
+![Status Concluído](https://img.shields.io/badge/Status-Conclu%C3%ADdo-4C1)
 
 [![CI](https://github.com/CauaCristalino/Econ-GCP/actions/workflows/ci.yml/badge.svg)](https://github.com/CauaCristalino/Econ-GCP/actions/workflows/ci.yml)
 [![dbt diário](https://github.com/CauaCristalino/Econ-GCP/actions/workflows/dbt-diario.yml/badge.svg)](https://github.com/CauaCristalino/Econ-GCP/actions/workflows/dbt-diario.yml)
+
+O Banco Central publica juros, inflação e dólar em séries separadas, com frequências diferentes.
+Este projeto junta tudo e mostra se o juro está ganhando da inflação.
 
 Pipeline de dados batch que coleta todo dia a **Selic, o IPCA, o dólar e o IGP-M** na API do Banco
 Central, guarda o bruto num data lake, modela as camadas bronze, silver e gold no BigQuery com dbt
@@ -19,6 +36,13 @@ juro ficou abaixo da inflação e por que o IGP-M, o índice dos aluguéis, disp
 ![Dashboard com os indicadores atuais e as séries de juros, inflação e dólar desde 2000](docs/img/dashboard.png)
 
 Como ele foi montado: [`docs/DASHBOARD.md`](docs/DASHBOARD.md).
+
+### O que os dados mostram
+
+- **Juro abaixo da inflação:** o juro real ficou negativo entre 2020 e 2021, quando a Selic chegou
+  a 2% e a inflação subiu. Nesse período, a inflação corroía o rendimento da renda fixa.
+- **IGP-M x IPCA:** em 2020 e 2021, o IGP-M em 12 meses passou de 35%, enquanto o IPCA ficou na
+  casa dos 10%. O IGP-M pesa mais os preços no atacado, que andam com o dólar e as commodities.
 
 ## Arquitetura
 
@@ -163,7 +187,7 @@ Os comandos completos, para o Docker, o Cloud Run, o dbt e o Terraform, estão e
 
 | Arquivo | Conteúdo |
 | --- | --- |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | fluxo, modelo de dados, integrações, infraestrutura e decisões |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | fluxo, modelo de dados, integrações, infraestrutura, decisões e estrutura de pastas |
 | [`docs/OPERACAO.md`](docs/OPERACAO.md) | como instalar, rodar e manter cada parte, com os custos de cada uma |
 | [`docs/DASHBOARD.md`](docs/DASHBOARD.md) | como o dashboard foi montado no Data Studio |
 | [`docs/PLAN.md`](docs/PLAN.md) | fases concluídas, próximos passos e débitos técnicos |
@@ -171,64 +195,15 @@ Os comandos completos, para o Docker, o Cloud Run, o dbt e o Terraform, estão e
 
 ## Estrutura
 
+Aqui estão só as pastas principais. A estrutura completa, arquivo por arquivo, está em
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#8-estrutura-de-pastas).
+
 ```text
-.github/
-├── scripts/gemini_review.py  # revisão de PR por IA (API do Gemini)
-└── workflows/
-    ├── ci.yml                # lint, formatação, tipos e testes em todo PR
-    ├── commits.yml           # mensagens no padrão Conventional Commits
-    ├── dbt.yml               # dbt parse em todo PR e dbt build nos datasets do CI
-    ├── dbt-diario.yml        # dbt build diário na silver e na gold (9h30)
-    ├── deploy.yml            # envia a imagem da ingestão e atualiza o job no merge
-    ├── docker.yml            # constrói e abre a imagem da ingestão
-    ├── terraform.yml         # validate e plan do Terraform nos PRs, apply no merge
-    └── gemini-review.yml     # revisão automática por IA (consultiva)
-docs/
-├── ARCHITECTURE.md           # como o código funciona e as decisões
-├── OPERACAO.md               # comandos de instalação, execução e manutenção
-├── DASHBOARD.md              # passo a passo do dashboard no Data Studio
-└── PLAN.md                   # fases, próximos passos e débitos técnicos
-ingestion/
-├── src/
-│   ├── config.py             # séries, URL da API, limites de retry e de janela
-│   ├── extract.py            # chamadas à API SGS com retry e carga incremental
-│   ├── local_store.py        # grava o JSON bruto no layout particionado
-│   ├── load_gcs.py           # envia o bruto ao Cloud Storage em NDJSON
-│   ├── load_bq.py            # carrega o lake na tabela bronze do BigQuery
-│   ├── logging_config.py     # logs estruturados em JSON
-│   ├── conferencia.py        # confere se a ingestão de hoje deu certo no Cloud Run
-│   └── main.py               # ponto de entrada
-├── tests/
-├── Dockerfile                # imagem do Cloud Run Job (só requirements.txt e src/)
-├── .dockerignore
-├── requirements.txt
-└── requirements-dev.txt
-transform/                    # projeto dbt (silver e gold no BigQuery)
-├── models/
-│   ├── staging/              # silver: fonte bronze (sources.yml) e stg_bcb_series
-│   └── marts/                # gold: mart_indicadores_mensais e mart_indicadores_atuais
-├── macros/                   # generate_schema_name (dataset gold sem prefixo)
-├── tests/                    # testes próprios (série + data única no staging)
-├── dbt_project.yml
-├── profiles.yml              # perfil do BigQuery (sem segredo; usa o login do gcloud)
-└── requirements.txt          # dbt-core e dbt-bigquery
-infra/                        # Terraform: todos os recursos do GCP
-├── versions.tf               # versões, provider e estado no bucket br-econ-pipeline-tfstate
-├── locals.tf                 # nomes fixos (projeto, região, repositório)
-├── apis.tf                   # APIs ligadas
-├── storage.tf                # buckets do lake e do estado
-├── bigquery.tf               # datasets bronze, silver e gold
-├── artifact_registry.tf      # repositório de imagens, com a política de limpeza
-├── contas.tf                 # contas de serviço e permissões
-├── cloud_run.tf              # job da ingestão
-├── scheduler.tf              # agendamento diário
-├── github.tf                 # Workload Identity Federation e contas do Terraform no CI
-├── deploy.tf                 # conta do deploy da imagem
-├── dbt_ci.tf                 # datasets e conta do dbt build nos PRs
-├── importacao.tf             # recursos criados à mão antes do Terraform
-└── .terraform.lock.hcl       # versão e hashes do provider
-CLAUDE.md                     # guia de trabalho no repositório
-pyproject.toml                # configuração do ruff, mypy e pytest
+.github/      # workflows do GitHub Actions: CI, dbt diário, Terraform e deploy
+docs/         # arquitetura, operação, dashboard e plano das fases
+ingestion/    # ingestão em Python (coleta na API do BCB), testes e Dockerfile do Cloud Run Job
+transform/    # projeto dbt: silver (staging) e gold (marts), com testes
+infra/        # Terraform com todos os recursos do GCP
 ```
 
 ## Como contribuir

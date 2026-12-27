@@ -1,8 +1,8 @@
 # Arquitetura: Econ-GCP
 
-Como o código funciona hoje. A visão geral e a estrutura de pastas estão no
-[README](../README.md), e os comandos, em [`OPERACAO.md`](OPERACAO.md); este documento cobre o que
-fica por trás deles.
+Como o código funciona hoje. A visão geral está no [README](../README.md), e os comandos, em
+[`OPERACAO.md`](OPERACAO.md); este documento cobre o que fica por trás deles, e a estrutura de
+pastas fica no fim (seção 8).
 
 ## 1. Fluxo
 
@@ -461,3 +461,66 @@ serviço; as permissões que valem num recurso só ficam junto desse recurso.
   `_PARTITIONDATE`, e `data` e `valor` continuam como texto até o dbt.
 - **Região `us-central1`:** o nível gratuito do Cloud Storage só cobre armazenamento regional
   em algumas regiões dos EUA.
+
+## 8. Estrutura de pastas
+
+```text
+.github/
+├── scripts/gemini_review.py  # revisão de PR por IA (API do Gemini)
+└── workflows/
+    ├── ci.yml                # lint, formatação, tipos e testes em todo PR
+    ├── commits.yml           # mensagens no padrão Conventional Commits
+    ├── dbt.yml               # dbt parse em todo PR e dbt build nos datasets do CI
+    ├── dbt-diario.yml        # dbt build diário na silver e na gold (9h30)
+    ├── deploy.yml            # envia a imagem da ingestão e atualiza o job no merge
+    ├── docker.yml            # constrói e abre a imagem da ingestão
+    ├── terraform.yml         # validate e plan do Terraform nos PRs, apply no merge
+    └── gemini-review.yml     # revisão automática por IA (consultiva)
+docs/
+├── img/dashboard.png        # print do dashboard usado no README
+├── ARCHITECTURE.md           # como o código funciona e as decisões
+├── OPERACAO.md               # comandos de instalação, execução e manutenção
+├── DASHBOARD.md              # passo a passo do dashboard no Data Studio
+└── PLAN.md                   # fases, próximos passos e débitos técnicos
+ingestion/
+├── src/
+│   ├── config.py             # séries, URL da API, limites de retry e de janela
+│   ├── extract.py            # chamadas à API SGS com retry e carga incremental
+│   ├── local_store.py        # grava o JSON bruto no layout particionado
+│   ├── load_gcs.py           # envia o bruto ao Cloud Storage em NDJSON
+│   ├── load_bq.py            # carrega o lake na tabela bronze do BigQuery
+│   ├── logging_config.py     # logs estruturados em JSON
+│   ├── conferencia.py        # confere se a ingestão de hoje deu certo no Cloud Run
+│   └── main.py               # ponto de entrada
+├── tests/
+├── Dockerfile                # imagem do Cloud Run Job (só requirements.txt e src/)
+├── .dockerignore
+├── requirements.txt
+└── requirements-dev.txt
+transform/                    # projeto dbt (silver e gold no BigQuery)
+├── models/
+│   ├── staging/              # silver: fonte bronze (sources.yml) e stg_bcb_series
+│   └── marts/                # gold: mart_indicadores_mensais e mart_indicadores_atuais
+├── macros/                   # generate_schema_name (dataset gold sem prefixo)
+├── tests/                    # testes próprios (série + data única no staging)
+├── dbt_project.yml
+├── profiles.yml              # perfil do BigQuery (sem segredo; usa o login do gcloud)
+└── requirements.txt          # dbt-core e dbt-bigquery
+infra/                        # Terraform: todos os recursos do GCP
+├── versions.tf               # versões, provider e estado no bucket br-econ-pipeline-tfstate
+├── locals.tf                 # nomes fixos (projeto, região, repositório)
+├── apis.tf                   # APIs ligadas
+├── storage.tf                # buckets do lake e do estado
+├── bigquery.tf               # datasets bronze, silver e gold
+├── artifact_registry.tf      # repositório de imagens, com a política de limpeza
+├── contas.tf                 # contas de serviço e permissões
+├── cloud_run.tf              # job da ingestão
+├── scheduler.tf              # agendamento diário
+├── github.tf                 # Workload Identity Federation e contas do Terraform no CI
+├── deploy.tf                 # conta do deploy da imagem
+├── dbt_ci.tf                 # datasets e conta do dbt build nos PRs
+├── importacao.tf             # recursos criados à mão antes do Terraform
+└── .terraform.lock.hcl       # versão e hashes do provider
+CLAUDE.md                     # guia de trabalho no repositório
+pyproject.toml                # configuração do ruff, mypy e pytest
+```
