@@ -14,7 +14,9 @@ O dashboard no Data Studio (antigo Looker Studio) lê a camada gold e responde a
 como estão os indicadores hoje, se o Banco Central sobe os juros quando a inflação sobe, quando o
 juro ficou abaixo da inflação e por que o IGP-M, o índice dos aluguéis, disparou em 2020 e 2021.
 
-<!-- O link público e o print (docs/img/dashboard.png) entram aqui quando o relatório for publicado. -->
+**[Abrir o dashboard](https://datastudio.google.com/reporting/fded39f9-1ff8-49a7-9db1-ba31c411dc3b)**
+
+![Dashboard com os indicadores atuais e as séries de juros, inflação e dólar desde 2000](docs/img/dashboard.png)
 
 Como ele foi montado: [`docs/DASHBOARD.md`](docs/DASHBOARD.md).
 
@@ -133,7 +135,7 @@ Dois custos foram evitados de propósito: a varredura de vulnerabilidades do Art
 | 3 | dbt: staging, marts, testes e docs | feita |
 | 4 | Container, Cloud Run Job, Cloud Scheduler, dbt diário e alerta | feita |
 | 5 | Terraform e GitHub Actions | feita |
-| 6 | Dashboard e README de portfólio | em andamento |
+| 6 | Dashboard e README de portfólio | feita |
 
 O passo a passo de cada fase está em [`docs/PLAN.md`](docs/PLAN.md).
 
