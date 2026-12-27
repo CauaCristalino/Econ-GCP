@@ -280,6 +280,54 @@ gcloud run jobs update ingestao `
   --image=us-central1-docker.pkg.dev/br-econ-pipeline/pipeline/ingestao:latest
 ```
 
+## Como agendar a execução diária
+
+O Cloud Scheduler `ingestao-diaria` dispara o job `ingestao` todo dia às 9h de Brasília. Configure
+só depois que o `gcloud run jobs execute ingestao --wait` da seção anterior tiver dado certo.
+
+**Uso do nível gratuito:** o Cloud Scheduler dá 3 agendamentos grátis por mês por conta de
+faturamento, e este é o único (1 de 3). O preço é por agendamento existente, não por disparo; um
+agendamento pausado também conta. As execuções do job já estão contadas na seção anterior.
+
+O agendador usa uma conta de serviço própria, `agendador-ingestao`, que só pode executar o job
+`ingestao` (no PowerShell):
+
+```powershell
+gcloud services enable cloudscheduler.googleapis.com
+
+gcloud iam service-accounts create agendador-ingestao `
+  --display-name="Agendador da ingestão do BCB"
+
+$agendador = "agendador-ingestao@br-econ-pipeline.iam.gserviceaccount.com"
+
+# Como na conta da ingestão: espera a conta nova valer antes de dar a permissão.
+Start-Sleep -Seconds 60
+
+gcloud run jobs add-iam-policy-binding ingestao `
+  --region=us-central1 `
+  --member="serviceAccount:$agendador" `
+  --role=roles/run.invoker
+
+gcloud scheduler jobs create http ingestao-diaria `
+  --location=us-central1 `
+  --schedule="0 9 * * *" `
+  --time-zone="America/Sao_Paulo" `
+  --uri="https://run.googleapis.com/v2/projects/br-econ-pipeline/locations/us-central1/jobs/ingestao:run" `
+  --http-method=POST `
+  --oauth-service-account-email=$agendador
+```
+
+Para testar sem esperar as 9h, dispare o agendamento na hora e confira a execução nova do job:
+
+```powershell
+gcloud scheduler jobs run ingestao-diaria --location=us-central1
+gcloud run jobs executions list --job=ingestao --region=us-central1 --limit=3
+```
+
+A execução mais recente aparece no topo; a coluna `COMPLETE` vira `1 / 1` quando ela termina bem.
+Para trocar o horário: `gcloud scheduler jobs update http ingestao-diaria --location=us-central1
+--schedule="0 10 * * *"`.
+
 ## Como rodar o dbt
 
 Com o mesmo ambiente virtual ativo, instale o dbt (a partir da raiz):

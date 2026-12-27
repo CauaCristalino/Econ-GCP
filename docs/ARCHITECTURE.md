@@ -88,6 +88,18 @@ Privilégio mínimo: cada permissão vale só onde a ingestão precisa.
 O papel do dataset é dado por SQL (`GRANT ... ON SCHEMA`), porque o `bq add-iam-policy-binding`
 só trata tabelas. A conta não tem acesso a `silver` nem `gold`: o dbt roda com outra credencial.
 
+### Cloud Scheduler `ingestao-diaria`
+
+- Todo dia às 9h no fuso `America/Sao_Paulo`: o BCB costuma publicar a Selic e o dólar do dia útil anterior
+  antes disso. O fuso do agendador é o mesmo da imagem, então a `ingestion_date` é o dia do disparo.
+- Alvo HTTP `POST https://run.googleapis.com/v2/projects/br-econ-pipeline/locations/us-central1/jobs/ingestao:run`,
+  a API do Cloud Run que inicia uma execução do job.
+- Autenticação por token OAuth da conta `agendador-ingestao`, que só tem `roles/run.invoker` no
+  job `ingestao` (permissão `run.jobs.run`). Separada da `ingestao-run`: quem dispara o job não
+  tem acesso aos dados, e quem acessa os dados não dispara nada.
+- Sem novas tentativas no agendador: a nova tentativa fica no próprio job (`--max-retries=1`).
+- 1 dos 3 agendamentos gratuitos por conta de faturamento.
+
 ## 2. Stack
 
 | Uso | Tecnologia |
