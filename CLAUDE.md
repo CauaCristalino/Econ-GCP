@@ -7,8 +7,11 @@ antes de começar uma tarefa.
 
 Pipeline batch diário de indicadores econômicos do BCB (API SGS) no Google Cloud,
 só no nível gratuito (Always Free). Hoje existem a ingestão em Python (`ingestion/`, com o `Dockerfile` do Cloud Run Job), o projeto
-dbt (`transform/`, com a fonte bronze, o staging e o mart mensal) e o Terraform de todos os
-recursos do GCP (`infra/`); o dashboard ainda não existe.
+dbt (`transform/`, com a fonte bronze, o staging, o mart mensal e o dos valores atuais), o
+Terraform de todos os recursos do GCP (`infra/`) e o dashboard no Data Studio (antigo Looker
+Studio), montado na tela pela conta do dono do projeto, com o passo a passo em `docs/DASHBOARD.md`.
+Os comandos de operação, com explicações, ficam em `docs/OPERACAO.md`; o README é a vitrine do
+projeto.
 
 ## Comandos
 
@@ -88,7 +91,7 @@ docker run --rm ingestao
 
 Sem bucket, grava em `/tmp/data/raw` dentro do container. Para o bucket e a bronze, monte as
 credenciais e passe `GOOGLE_APPLICATION_CREDENTIALS`, `GOOGLE_CLOUD_PROJECT` e `BUCKET_RAW`
-(comando completo no README).
+(comando completo em `docs/OPERACAO.md`).
 
 ### Publicar a imagem
 
@@ -97,7 +100,7 @@ Repositório Docker `pipeline` no Artifact Registry (`us-central1`), imagem
 O repositório está em `infra/artifact_registry.tf`. O envio é automático: o workflow `deploy.yml`,
 a cada merge no `main` que mexe na ingestão, constrói a imagem (`--platform linux/amd64
 --provenance=false`), envia e roda `gcloud run jobs update ingestao` com a tag do commit, pela conta
-`deploy-github` (`infra/deploy.tf`). O envio manual está no README ("Como publicar a imagem").
+`deploy-github` (`infra/deploy.tf`). O envio manual está em `docs/OPERACAO.md` ("Como publicar a imagem").
 
 ### Rodar no Cloud Run
 
@@ -131,7 +134,7 @@ gcloud run jobs executions list --job=ingestao --region=us-central1 --limit=10 -
 ### Terraform (`infra/`)
 
 Requer o Terraform (`winget install --id Hashicorp.Terraform -e`). O estado fica no bucket
-`br-econ-pipeline-tfstate`; a preparação de uma vez só está no README ("Como gerenciar a
+`br-econ-pipeline-tfstate`; a preparação de uma vez só está em `docs/OPERACAO.md` ("Como gerenciar a
 infraestrutura"). A partir de `infra/`:
 
 ```bash
@@ -187,7 +190,7 @@ Staging (view em `silver`) e seus testes:
 dbt build --select stg_bcb_series
 ```
 
-Tudo (silver e gold), com os testes de dados e o teste unitário do mart:
+Tudo (silver e gold), com os testes de dados e os testes unitários dos marts:
 
 ```bash
 dbt build

@@ -1,0 +1,54 @@
+version: 2
+
+models:
+  - name: mart_indicadores_atuais
+    description: >
+      Uma linha só, com o valor mais recente de cada indicador de mart_indicadores_mensais e o mês
+      a que ele se refere. Alimenta os cartões de resumo do dashboard.
+    columns:
+      - name: selic_meta_aa
+        description: Selic meta mais recente, em % ao ano.
+        data_tests:
+          - not_null
+      - name: selic_referencia
+        description: Mês da Selic meta mais recente (primeiro dia do mês).
+      - name: ipca_12m
+        description: IPCA acumulado em 12 meses mais recente, em %.
+        data_tests:
+          - not_null
+      - name: ipca_referencia
+        description: Mês do IPCA em 12 meses mais recente; costuma ser o mês anterior ao atual.
+      - name: igpm_12m
+        description: IGP-M acumulado em 12 meses mais recente, em %.
+        data_tests:
+          - not_null
+      - name: igpm_referencia
+        description: Mês do IGP-M em 12 meses mais recente.
+      - name: juro_real_aa
+        description: Juro real ex-post mais recente, em % ao ano.
+        data_tests:
+          - not_null
+      - name: juro_real_referencia
+        description: Mês do juro real mais recente (o mesmo do IPCA).
+      - name: dolar_fim_mes
+        description: Dólar de fim de mês mais recente, em R$ (no mês corrente, a última cotação).
+        data_tests:
+          - not_null
+      - name: dolar_referencia
+        description: Mês do dólar mais recente.
+
+unit_tests:
+  - name: test_mart_indicadores_atuais_pega_o_ultimo_valor_de_cada_indicador
+    description: >
+      Em dezembro já há Selic e dólar, mas o IPCA, o IGP-M e o juro real ainda não saíram: os
+      cartões mostram a Selic e o dólar de dezembro e os outros indicadores de novembro.
+    model: mart_indicadores_atuais
+    given:
+      - input: ref('mart_indicadores_mensais')
+        rows:
+          - {mes: "2024-10-01", selic_meta_aa: 10.75, ipca_12m: 4.76, igpm_12m: 5.59, juro_real_aa: 5.72, dolar_fim_mes: 5.78}
+          - {mes: "2024-11-01", selic_meta_aa: 11.25, ipca_12m: 4.87, igpm_12m: 6.33, juro_real_aa: 6.08, dolar_fim_mes: 6.0}
+          - {mes: "2024-12-01", selic_meta_aa: 12.25, ipca_12m: null, igpm_12m: null, juro_real_aa: null, dolar_fim_mes: 6.19}
+    expect:
+      rows:
+        - {selic_meta_aa: 12.25, selic_referencia: "2024-12-01", ipca_12m: 4.87, ipca_referencia: "2024-11-01", igpm_12m: 6.33, igpm_referencia: "2024-11-01", juro_real_aa: 6.08, juro_real_referencia: "2024-11-01", dolar_fim_mes: 6.19, dolar_referencia: "2024-12-01"}

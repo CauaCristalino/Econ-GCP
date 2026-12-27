@@ -17,7 +17,7 @@ clean-targets:
 models:
   econ_gcp:
     # Grava as descrições dos YAML nas tabelas e colunas do BigQuery, para aparecerem no console
-    # e nos campos do Looker Studio. É só metadado: não cobra consulta.
+    # e nos campos do Data Studio. É só metadado: não cobra consulta.
     +persist_docs:
       relation: true
       columns: true

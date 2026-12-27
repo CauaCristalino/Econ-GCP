@@ -1,7 +1,8 @@
 # Arquitetura: Econ-GCP
 
-Como o código funciona hoje. A estrutura de pastas, os comandos e as principais decisões
-estão no [README](../README.md); este documento cobre o que fica por trás deles.
+Como o código funciona hoje. A visão geral e a estrutura de pastas estão no
+[README](../README.md), e os comandos, em [`OPERACAO.md`](OPERACAO.md); este documento cobre o que
+fica por trás deles.
 
 ## 1. Fluxo
 
@@ -20,15 +21,15 @@ main.py
     └── 3º load_bq.py ─────► bronze.bcb_series_raw, partição do dia               (com bucket)
                                   │
                                   ▼
-                        silver → gold (dbt)                             (planejado)
+                        silver → gold (dbt, GitHub Actions)
                                   │
                                   ▼
-                           Looker Studio                                (planejado)
+                        Data Studio (antigo Looker Studio)
 ```
 
-Hoje a ingestão roda pela linha de comando, direto no Python ou na imagem Docker
-(`ingestion/Dockerfile`). A execução diária planejada é essa imagem num Cloud Run Job disparado
-pelo Cloud Scheduler.
+Todo dia às 9h de Brasília, o Cloud Scheduler dispara a imagem Docker (`ingestion/Dockerfile`)
+num Cloud Run Job; às 9h30, o `dbt-diario.yml` recalcula a silver e a gold. A ingestão também roda
+pela linha de comando, direto no Python ou na imagem.
 
 ### Imagem Docker (`ingestion/Dockerfile`)
 
@@ -110,10 +111,10 @@ só trata tabelas. A conta não tem acesso a `silver` nem `gold`: o dbt roda com
 | Testes | `pytest`, `responses`, `unittest.mock` |
 | Qualidade | `ruff` (lint e formatação), `mypy --strict` |
 | CI | GitHub Actions |
-| Transformação | dbt Core com `dbt-bigquery` (projeto em `transform/`: fonte bronze, staging e mart) |
+| Transformação | dbt Core com `dbt-bigquery` (projeto em `transform/`: fonte bronze, staging e os dois marts) |
 | Container | Docker (`python:3.12-slim`) |
 | Infraestrutura | Terraform 1.17 com o provider `hashicorp/google` 8.12 (`infra/`) |
-| Planejado | Looker Studio |
+| Dashboard | Data Studio (antigo Looker Studio), ligado à gold |
 
 As versões estão em `ingestion/requirements*.txt` e `transform/requirements.txt`; a configuração
 das ferramentas, no `pyproject.toml`.
@@ -227,11 +228,34 @@ janela de 12 meses não pular buracos).
 - **Tabela, não view:** o dashboard lê a gold muitas vezes; a tabela é recalculada a cada
   `dbt build` e as leituras ficam baratas.
 - **Descrições no BigQuery:** `+persist_docs` grava as descrições dos YAML nas tabelas, views e
-  colunas, para o console e o Looker Studio mostrarem o significado de cada campo. A página
+  colunas, para o console e o Data Studio mostrarem o significado de cada campo. A página
   inicial do `dbt docs` vem de `transform/models/overview.md`.
 - **Testes unitários** (`unit_tests` no YAML do mart): com IPCA de 1% em todos os meses de 2024 e
   Selic de 10,5%, conferem o acumulado de 12 meses, o juro real e o dólar de dezembro; sem o IPCA
   de junho, conferem que o acumulado fica NULL.
+
+### Gold: `gold.mart_indicadores_atuais` (tabela)
+
+Uma linha só, com o valor mais recente de cada indicador do mart mensal e o mês a que ele se
+refere (`selic_meta_aa` e `selic_referencia`, `ipca_12m` e `ipca_referencia`, `igpm_12m` e
+`igpm_referencia`, `juro_real_aa` e `juro_real_referencia`, `dolar_fim_mes` e `dolar_referencia`).
+
+- **Por que existe:** os cartões do dashboard mostram o número de hoje, mas cada indicador tem um
+  mês diferente: a Selic e o dólar já têm o mês corrente, enquanto o IPCA e o IGP-M só saem no mês
+  seguinte (e o juro real depende do IPCA). O Data Studio não tem a agregação "último valor não
+  nulo", então a conta fica no dbt, com `array_agg(... ignore nulls order by mes desc limit 1)`.
+- **Sempre uma linha:** a agregação não tem `GROUP BY`. Os testes `not_null` nos valores acusam um
+  cartão que ficaria vazio.
+- **Teste unitário:** com dezembro trazendo só a Selic e o dólar, os cartões mostram esses dois de
+  dezembro e os outros de novembro.
+
+### Dashboard (Data Studio)
+
+Relatório de uma página, montado na tela pela conta do dono do projeto (o Data Studio não tem
+API pública para criar relatórios); o passo a passo está em [`DASHBOARD.md`](DASHBOARD.md). Ele lê
+as duas tabelas da gold pelo conector do BigQuery, com as credenciais do dono, e guarda o resultado
+em cache por até 1 hora. O Data Studio é gratuito, e as consultas entram no 1 TB mensal grátis do
+BigQuery.
 
 ## 4. Integrações
 
@@ -403,3 +427,37 @@ serviço; as permissões que valem num recurso só ficam junto desse recurso.
   poder agir como a conta dele). Só aceita tokens do `main`.
 - **Versões fixas:** Terraform `>= 1.9` e provider `~> 8.12`, com os hashes do provider no
   `.terraform.lock.hcl` para Linux, Windows e macOS. O CI (`terraform.yml`) usa o Terraform 1.17.3.
+
+## 7. Decisões da ingestão
+
+### Fase 1: ingestão
+
+- **Carga incremental:** cada execução pede só do dia seguinte ao último dado já carregado até hoje.
+  A primeira execução faz a carga histórica desde 2000, em janelas de até 3650 dias,
+  porque a API limita o período das séries diárias.
+- **Idempotência:** a "última data carregada" ignora a partição do próprio dia. Rodar duas vezes
+  no mesmo dia refaz o mesmo pedido e sobrescreve o mesmo arquivo, sem duplicar nada.
+- **Retry com backoff exponencial:** só para falhas passageiras (429, 5xx, timeout, conexão).
+  Erros como 400 falham na hora, porque repetir não resolve.
+- **Bruto sem transformação:** datas e valores ficam como texto, do jeito que a API devolve.
+  A tipagem acontece no dbt, e o original sempre pode ser reprocessado.
+- **Falha isolada:** se uma série falha, as outras são carregadas e o processo termina com código 1.
+
+### Fase 2: data lake e bronze
+
+- **NDJSON no lake:** o BigQuery não carrega uma lista JSON, então cada linha do arquivo no bucket
+  é um objeto, com `codigo_serie` em cada linha.
+- **A última data carregada vem da bronze:** com bucket, a ingestão consulta o maior `data` de
+  cada série no BigQuery, sem a partição de hoje. Assim ela roda num container sem estado, e se
+  um upload ou a carga de um dia falharem, a data não avança e a execução seguinte pede o período
+  de novo: o buraco se corrige sozinho. Sem bucket, a última data continua vindo do disco local.
+- **Primeiro o bucket, depois o disco local:** sem bucket, o disco é a fonte da última data, e
+  um upload que falha não deixa arquivo local para trás.
+- **Mesmo layout particionado** do armazenamento local (`bcb/serie=<codigo>/ingestion_date=...`),
+  e o objeto do dia é sobrescrito, o que mantém a carga idempotente.
+- **Bronze particionada por dia de ingestão:** cada execução substitui só a partição do dia
+  (WRITE_TRUNCATE em `bcb_series_raw$AAAAMMDD`) com todos os arquivos daquele dia no bucket.
+  Rodar de novo no mesmo dia refaz a partição, sem duplicar linhas. A data fica na pseudocoluna
+  `_PARTITIONDATE`, e `data` e `valor` continuam como texto até o dbt.
+- **Região `us-central1`:** o nível gratuito do Cloud Storage só cobre armazenamento regional
+  em algumas regiões dos EUA.

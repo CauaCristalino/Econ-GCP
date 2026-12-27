@@ -95,10 +95,23 @@ Itens marcados como *a definir* ainda dependem de uma decisão.
    o PR não sobrescrever `silver` e `gold`. Verificação: o `dbt-build` deste PR roda verde, e
    `ci_gold.mart_indicadores_mensais` aparece no BigQuery.
 
-## Fase 6: Dashboard e portfólio ⬜
+## Fase 6: Dashboard e portfólio 🔄
 
-1. ⬜ Dashboard no Looker Studio ligado à camada gold.
-2. ⬜ README de portfólio: diagrama, decisões, custos e prints.
+O Looker Studio voltou a se chamar Data Studio em abril de 2026; o produto e o endereço
+`lookerstudio.google.com` continuam funcionando.
+
+1. 🔄 Dashboard no Data Studio ligado à camada gold:
+   1. ✅ Mart `mart_indicadores_atuais` (último valor de cada indicador e o mês dele) para os
+      cartões, com teste unitário.
+   2. ✅ Passo a passo em `docs/DASHBOARD.md`: 4 cartões, juros x inflação, juro real, dólar e
+      IPCA x IGP-M.
+   3. ⬜ Montar o relatório na tela e publicar o link (feito pela conta do dono, fora do código).
+      Verificação: o link abre numa janela anônima e os cartões mostram o mês de referência certo.
+2. 🔄 README de portfólio: diagrama, decisões, custos e prints.
+   1. ✅ README reescrito como vitrine (diagrama em Mermaid, decisões, custos e qualidade); os
+      comandos foram para `docs/OPERACAO.md` e as decisões das Fases 1 e 2, para
+      `docs/ARCHITECTURE.md`.
+   2. ⬜ Print e link do dashboard no README (`docs/img/dashboard.png`).
 
 ## Débitos técnicos conhecidos
 
